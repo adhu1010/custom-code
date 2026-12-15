@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyCodeLab — Python 3 LeetCode Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            lc: {
+              bg: '#1a1a1a',
+              panel: '#262626',
+              panelHover: '#303030',
+              editor: '#282828',
+              border: '#333333',
+              text: '#eff1f6',
+              muted: '#9ca3af',
+              accent: '#ffa116',
+              accentHover: '#ffb238',
+              easy: '#2cbb5d',
+              medium: '#ffc01e',
+              hard: '#ef4743'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: #1a1a1a; color: #eff1f6; font-family: 'Inter', sans-serif; overflow: hidden; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #1a1a1a; }
+    ::-webkit-scrollbar-thumb { background: #3f3f3f; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #555; }
+    .lc-code-inline { background: #333333; color: #f3f4f6; padding: 0.1rem 0.38rem; border-radius: 0.35rem; font-family: 'JetBrains Mono', monospace; font-size: 0.82em; }
+    .splitter-h { width: 6px; cursor: col-resize; background: #1a1a1a; transition: background 0.15s; flex-shrink: 0; position: relative; }
+    .splitter-h:hover, .splitter-h.active { background: #ffa116; }
+    .splitter-v { height: 6px; cursor: row-resize; background: #1a1a1a; transition: background 0.15s; flex-shrink: 0; position: relative; }
+    .splitter-v:hover, .splitter-v.active { background: #ffa116; }
+    #code-editor { tab-size: 4; resize: none; outline: none; line-height: 1.6; white-space: pre; overflow-wrap: normal; overflow: auto; }
+    #line-numbers { line-height: 1.6; user-select: none; overflow: hidden; }
+    @keyframes pulseDot { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+    .dot-1 { animation: pulseDot 1.2s infinite 0s; }
+    .dot-2 { animation: pulseDot 1.2s infinite 0.2s; }
+    .dot-3 { animation: pulseDot 1.2s infinite 0.4s; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- ==================== TOP NAVBAR ==================== -->
+  <header class="h-12 bg-lc-panel border-b border-lc-border px-3 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Left: Logo, Problem List, Prev/Next, Current Title & Difficulty -->
+    <div class="flex items-center gap-1.5 min-w-0">
+      <div class="flex items-center gap-2 pr-2 border-r border-lc-border shrink-0">
+        <div class="w-7 h-7 rounded-lg bg-lc-accent/15 border border-lc-accent/40 flex items-center justify-center text-lc-accent font-mono font-bold text-xs">Py</div>
+        <span class="font-bold text-sm tracking-tight text-white hidden sm:inline">PyCodeLab</span>
+      </div>
+
+      <button id="btn-open-drawer" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-lc-panelHover text-xs font-medium text-lc-text transition shrink-0">
+        <svg class="w-4 h-4 text-lc-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="hidden md:inline">Problem List</span>
+      </button>
+
+      <div class="flex items-center bg-lc-bg rounded-lg border border-lc-border overflow-hidden shrink-0">
+        <button id="btn-prev-problem" class="px-2 py-1.5 hover:bg-lc-panelHover text-lc-muted hover:text-white transition" title="Previous Problem">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button id="btn-next-problem" class="px-2 py-1.5 hover:bg-lc-panelHover text-lc-muted hover:text-white transition border-l border-lc-border" title="Next Problem">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <div class="hidden xl:flex items-center gap-2 ml-1 min-w-0">
+        <span id="nav-current-title" class="text-xs font-semibold text-white truncate max-w-[180px]">1. Two Sum</span>
+        <span id="nav-current-diff" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lc-easy/15 text-lc-easy border border-lc-easy/30 shrink-0">Easy</span>
+      </div>
+    </div>
+
+    <!-- Center: Run & Submit -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-run" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#333333] hover:bg-[#3f3f3f] border border-lc-border text-xs font-semibold text-white transition active:scale-95" title="Run Sample + Custom Cases (Ctrl+Enter)">
+        <svg class="w-3.5 h-3.5 text-lc-text" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+        <span>Run</span>
+      </button>
+      <button id="btn-submit" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-lc-easy hover:bg-[#26a652] text-xs font-semibold text-white transition active:scale-95" title="Submit against Sample + Hidden Cases">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        <span>Submit</span>
+      </button>
+    </div>
+
+    <!-- Right: Import readme.txt, Auto-Commit Toggle, Git Repo -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-open-import" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-lc-accent/15 hover:bg-lc-accent/25 border border-lc-accent/40 text-xs font-semibold text-lc-accent transition active:scale-95" title="Import custom Python questions from readme.txt">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="hidden lg:inline">Import readme.txt</span>
+        <span class="lg:hidden">Import</span>
+      </button>
+
+      <label class="hidden md:flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-lc-bg border border-lc-border text-[11px] text-lc-muted cursor-pointer hover:text-white transition" title="Automatically commit Accepted submissions to local Git repo">
+        <input id="nav-autocommit-toggle" type="checkbox" class="accent-emerald-500 cursor-pointer" />
+        <span class="hidden xl:inline">Auto-commit</span>
+      </label>
+
+      <button id="btn-open-git" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-semibold text-emerald-400 transition active:scale-95" title="Open Python 3 Submissions Git Repository">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+        <span class="hidden sm:inline">Git Repo</span>
+        <span id="nav-git-count" class="px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-[10px] font-mono leading-none">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main id="workspace" class="flex-1 flex flex-col lg:flex-row overflow-hidden p-2 gap-0 min-h-0">
+
+    <!-- LEFT PANE: Problem Description, Hints, Editorial, Submissions, AI Coach -->
+    <section id="left-pane" class="flex flex-col bg-lc-panel border border-lc-border rounded-xl overflow-hidden min-w-0 lg:w-[44%] h-[45%] lg:h-full">
+      <div class="flex items-center gap-1 px-2 pt-1.5 bg-[#202020] border-b border-lc-border overflow-x-auto shrink-0">
+        <button data-left-tab="description" class="left-tab-btn px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-lc-accent text-white bg-lc-panel shrink-0">Description</button>
+        <button data-left-tab="hints" class="left-tab-btn px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">Hints</button>
+        <button data-left-tab="editorial" class="left-tab-btn px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">Editorial</button>
+        <button data-left-tab="submissions" class="left-tab-btn px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">Submissions</button>
+        <button data-left-tab="coach" class="left-tab-btn px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0 flex items-center gap-1">
+          <span class="text-lc-accent">✦</span> AI Coach
+        </button>
+      </div>
+
+      <div id="tab-description" class="left-tab-panel flex-1 overflow-y-auto p-4 space-y-4 select-text"></div>
+      <div id="tab-hints" class="left-tab-panel hidden flex-1 overflow-y-auto p-4 space-y-3 select-text"></div>
+      <div id="tab-editorial" class="left-tab-panel hidden flex-1 overflow-y-auto p-4 space-y-4 select-text"></div>
+      <div id="tab-submissions" class="left-tab-panel hidden flex-1 overflow-y-auto p-4 space-y-3 select-text"></div>
+
+      <!-- AI Coach Tab (Python 3) -->
+      <div id="tab-coach" class="left-tab-panel hidden flex-1 flex flex-col overflow-hidden select-text">
+        <div id="coach-messages" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+        <div class="px-3 py-2 border-t border-lc-border bg-[#202020] space-y-2 shrink-0">
+          <div class="flex flex-wrap gap-1.5">
+            <button data-coach-prompt="Give me a subtle hint for this Python 3 problem without giving away the full solution." class="coach-chip px-2.5 py-1 rounded-full bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] text-lc-text transition">💡 Give me a Hint</button>
+            <button data-coach-prompt="Review my current Python 3 code in the editor. Point out any bugs, edge cases, or non-Pythonic patterns." class="coach-chip px-2.5 py-1 rounded-full bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] text-lc-text transition">🔍 Review My Python Code</button>
+            <button data-coach-prompt="Analyze the Time and Space complexity of my current Python 3 solution and suggest optimizations." class="coach-chip px-2.5 py-1 rounded-full bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] text-lc-text transition">⚡ Time &amp; Space Complexity</button>
+            <button data-coach-prompt="Help me debug why my Python 3 code is failing on edge cases or the last failed test case." class="coach-chip px-2.5 py-1 rounded-full bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] text-lc-text transition">🐛 Debug Failing Case</button>
+          </div>
+          <form id="coach-form" class="flex gap-2">
+            <input id="coach-input" type="text" placeholder="Ask AI Coach about your Python 3 code..." class="flex-1 bg-lc-bg border border-lc-border rounded-lg px-3 py-2 text-xs text-white placeholder-lc-muted focus:outline-none focus:border-lc-accent" />
+            <button type="submit" class="px-3.5 py-2 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition shrink-0">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- HORIZONTAL SPLITTER -->
+    <div id="h-splitter" class="splitter-h hidden lg:block rounded-full my-2"></div>
+
+    <!-- RIGHT PANE: Python 3 Code Editor + Bottom Console -->
+    <section id="right-pane" class="flex-1 flex flex-col min-w-0 min-h-0 mt-2 lg:mt-0">
+
+      <!-- TOP: PYTHON 3 CODE EDITOR -->
+      <div id="editor-pane" class="flex flex-col bg-lc-panel border border-lc-border rounded-xl overflow-hidden h-[58%] min-h-[140px]">
+        <div class="px-3 py-1.5 bg-[#202020] border-b border-lc-border flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2">
+            <!-- Static Python 3 Badge -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lc-bg border border-lc-border text-xs font-semibold text-white">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              <span>Python 3</span>
+            </div>
+            <!-- Live Runtime Status Indicator -->
+            <div id="runtime-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300">
+              <span id="runtime-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="runtime-status-text">Pyodide Loading...</span>
+            </div>
+            <!-- Font Size Controls -->
+            <div class="flex items-center bg-lc-bg border border-lc-border rounded-lg overflow-hidden">
+              <button id="btn-font-dec" class="px-2 py-1 text-[11px] font-mono text-lc-muted hover:text-white hover:bg-lc-panelHover transition" title="Decrease font size">A-</button>
+              <button id="btn-font-inc" class="px-2 py-1 text-[11px] font-mono text-lc-muted hover:text-white hover:bg-lc-panelHover transition border-l border-lc-border" title="Increase font size">A+</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="hidden sm:inline text-[10px] font-mono text-lc-muted">Tab=4 spaces &bull; Ctrl+Enter=Run</span>
+            <button id="btn-reset-code" class="px-2.5 py-1 rounded-lg bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] font-medium text-lc-muted hover:text-white transition">Reset Code</button>
+          </div>
+        </div>
+
+        <div class="flex-1 flex bg-lc-editor overflow-hidden relative min-h-0">
+          <div id="line-numbers" class="w-11 py-3 pr-2.5 text-right font-mono text-lc-muted/60 bg-[#222222] border-r border-lc-border/60 shrink-0 select-none">1</div>
+          <textarea id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" class="flex-1 bg-lc-editor text-lc-text font-mono p-3 select-text"></textarea>
+        </div>
+      </div>
+
+      <!-- VERTICAL SPLITTER -->
+      <div id="v-splitter" class="splitter-v rounded-full mx-2"></div>
+
+      <!-- BOTTOM: CONSOLE (Testcase & Test Result) -->
+      <div id="console-pane" class="flex-1 flex flex-col bg-lc-panel border border-lc-border rounded-xl overflow-hidden min-h-[120px]">
+        <div class="px-3 pt-1.5 bg-[#202020] border-b border-lc-border flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1">
+            <button data-console-tab="testcase" class="console-tab-btn px-3 py-1.5 text-xs font-semibold rounded-t-lg border-b-2 border-lc-accent text-white bg-lc-panel">Testcase</button>
+            <button data-console-tab="result" class="console-tab-btn px-3 py-1.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white flex items-center gap-1.5">
+              <span>Test Result</span>
+              <span id="console-status-pill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+            </button>
+          </div>
+          <span id="solved-counter" class="text-[11px] font-mono text-lc-muted pb-1">0 / 10 Solved</span>
+        </div>
+
+        <!-- Testcase Panel -->
+        <div id="console-testcase" class="flex-1 overflow-y-auto p-3.5 space-y-3 select-text">
+          <div id="testcase-tabs" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="testcase-inputs" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Test Result Panel -->
+        <div id="console-result" class="hidden flex-1 overflow-y-auto p-3.5 select-text">
+          <div class="h-full flex items-center justify-center text-xs text-lc-muted">Press Run (Ctrl+Enter) or Submit to execute your Python 3 solution.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== PROBLEM LIST DRAWER ==================== -->
+  <div id="drawer-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-40 hidden"></div>
+  <aside id="problem-drawer" class="fixed top-0 left-0 bottom-0 w-full max-w-md bg-lc-panel border-r border-lc-border z-50 transform -translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-4 py-3.5 border-b border-lc-border flex items-center justify-between bg-[#202020]">
+      <div>
+        <h2 class="text-sm font-bold text-white">Python 3 Problem List</h2>
+        <p id="drawer-subtitle" class="text-[11px] text-lc-muted">10 Built-in Problems</p>
+      </div>
+      <button id="btn-close-drawer" class="p-1.5 rounded-lg hover:bg-lc-panelHover text-lc-muted hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="p-3 border-b border-lc-border space-y-2 bg-[#222222]">
+      <input id="drawer-search" type="text" placeholder="Search problems or tags..." class="w-full bg-lc-bg border border-lc-border rounded-lg px-3 py-1.5 text-xs text-white placeholder-lc-muted focus:outline-none focus:border-lc-accent" />
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1">
+          <button data-source-filter="All" class="source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-lc-accent text-black">All</button>
+          <button data-source-filter="Custom" class="source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-lc-bg text-lc-muted hover:text-white">Custom</button>
+          <button data-source-filter="Built-in" class="source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-lc-bg text-lc-muted hover:text-white">Built-in</button>
+        </div>
+        <button id="btn-clear-custom" class="hidden text-[11px] text-lc-hard hover:underline">Clear Custom</button>
+      </div>
+    </div>
+
+    <div id="drawer-list" class="flex-1 overflow-y-auto divide-y divide-lc-border/60"></div>
+  </aside>
+
+  <!-- ==================== IMPORT README.TXT MODAL ==================== -->
+  <div id="import-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-[2px] z-50 hidden"></div>
+  <div id="import-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 pointer-events-none">
+    <div class="bg-lc-panel border border-lc-border rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl pointer-events-auto overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-lc-border flex items-center justify-between bg-[#202020]">
+        <div>
+          <h2 class="text-sm font-bold text-white">Import Custom Python 3 Questions (readme.txt)</h2>
+          <p class="text-[11px] text-lc-muted">Supports Function-style &amp; Stdin/Stdout problems with explicit Sample &amp; Hidden Test Cases.</p>
+        </div>
+        <button id="btn-close-import" class="p-1.5 rounded-lg hover:bg-lc-panelHover text-lc-muted hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-4 select-text">
+        <div id="import-dropzone" class="border-2 border-dashed border-lc-border hover:border-lc-accent rounded-xl p-5 text-center transition cursor-pointer bg-lc-bg">
+          <input id="import-file-input" type="file" accept=".txt,.md" class="hidden" />
+          <p class="text-xs font-semibold text-white">Drag &amp; drop <code class="lc-code-inline">readme.txt</code> or <code class="lc-code-inline">.md</code> here, or click to browse</p>
+          <p class="text-[11px] text-lc-muted mt-1">Hidden / Private test case sections are automatically separated and masked from descriptions.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="btn-load-sample-readme" class="px-3 py-1.5 rounded-lg bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-xs font-medium text-lc-accent transition">Load Sample readme.txt</button>
+            <button id="btn-download-sample-readme" class="px-3 py-1.5 rounded-lg bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-xs font-medium text-lc-text transition">Download Sample</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-parse-local" class="px-3.5 py-1.5 rounded-lg bg-[#333333] hover:bg-[#404040] border border-lc-border text-xs font-semibold text-white transition">⚡ Fast Local Parse</button>
+            <button id="btn-parse-ai" class="px-3.5 py-1.5 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition">✦ AI Smart Parse</button>
+          </div>
+        </div>
+
+        <textarea id="import-textarea" rows="8" placeholder="Paste your readme.txt content here..." class="w-full bg-lc-bg border border-lc-border rounded-xl p-3 text-xs font-mono text-white placeholder-lc-muted focus:outline-none focus:border-lc-accent"></textarea>
+
+        <div id="import-preview" class="hidden space-y-2">
+          <div class="text-xs font-semibold text-emerald-400" id="import-preview-summary"></div>
+          <div id="import-preview-list" class="space-y-2 max-h-44 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div id="import-footer" class="hidden px-5 py-3 border-t border-lc-border bg-[#202020] flex items-center justify-end gap-2">
+        <button id="btn-import-replace" class="px-3.5 py-2 rounded-lg bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-xs font-semibold text-lc-text transition">Replace Custom</button>
+        <button id="btn-import-add" class="px-4 py-2 rounded-lg bg-lc-easy hover:bg-[#26a652] text-xs font-semibold text-white transition">Add to Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GIT REPOSITORY MODAL ==================== -->
+  <div id="git-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-[2px] z-50 hidden"></div>
+  <div id="git-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-5 pointer-events-none">
+    <div class="bg-lc-panel border border-lc-border rounded-2xl w-full max-w-5xl h-[86vh] flex flex-col shadow-2xl pointer-events-auto overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-lc-border flex flex-wrap items-center justify-between gap-3 bg-[#202020] shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-mono text-xs font-bold">GIT</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white font-mono">python3-leetcode-repo</h2>
+              <span class="px-2 py-0.5 rounded-full bg-lc-bg border border-lc-border text-[10px] font-mono text-emerald-400">main</span>
+            </div>
+            <p class="text-[11px] text-lc-muted">Stores Python 3 solutions under <code class="lc-code-inline">solutions/&lt;slug&gt;.py</code> &amp; root <code class="lc-code-inline">README.md</code>.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-manual-commit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">+ Commit Current Code</button>
+          <button id="btn-close-git" class="p-1.5 rounded-lg hover:bg-lc-panelHover text-lc-muted hover:text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Git Modal Tabs -->
+      <div class="px-5 pt-2 bg-[#1e1e1e] border-b border-lc-border flex items-center gap-1 overflow-x-auto shrink-0">
+        <button data-git-tab="files" class="git-tab-btn px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-emerald-400 text-white bg-lc-panel shrink-0">📁 Files</button>
+        <button data-git-tab="commits" class="git-tab-btn px-3.5 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">🕒 Commits &amp; Diff <span id="git-commit-badge" class="ml-1 px-1.5 py-0.5 rounded-full bg-lc-bg text-[10px] font-mono">0</span></button>
+        <button data-git-tab="export" class="git-tab-btn px-3.5 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">📦 Export Local Git Repo (.zip)</button>
+        <button data-git-tab="github" class="git-tab-btn px-3.5 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0">🚀 GitHub Push</button>
+      </div>
+
+      <!-- Tab: Files -->
+      <div id="git-tab-files" class="git-tab-panel flex-1 flex flex-col md:flex-row overflow-hidden select-text">
+        <div id="git-file-tree" class="w-full md:w-72 border-b md:border-b-0 md:border-r border-lc-border bg-[#1d1d1d] overflow-y-auto p-2.5 space-y-1 shrink-0 max-h-48 md:max-h-none"></div>
+        <div class="flex-1 flex flex-col overflow-hidden bg-lc-bg">
+          <div class="px-4 py-2 border-b border-lc-border bg-[#222222] flex items-center justify-between gap-2 shrink-0">
+            <span id="git-viewer-path" class="text-xs font-mono text-lc-text truncate">README.md</span>
+            <button id="btn-copy-git-file" class="px-2.5 py-1 rounded-md bg-lc-panel hover:bg-lc-panelHover border border-lc-border text-[11px] font-medium text-lc-text transition">Copy File</button>
+          </div>
+          <pre id="git-viewer-content" class="flex-1 overflow-auto p-4 text-xs font-mono text-[#d4d4d4] leading-relaxed whitespace-pre"></pre>
+        </div>
+      </div>
+
+      <!-- Tab: Commits & Diff -->
+      <div id="git-tab-commits" class="git-tab-panel hidden flex-1 flex flex-col md:flex-row overflow-hidden select-text">
+        <div id="git-commit-list" class="w-full md:w-80 border-b md:border-b-0 md:border-r border-lc-border bg-[#1d1d1d] overflow-y-auto divide-y divide-lc-border/60 shrink-0 max-h-56 md:max-h-none"></div>
+        <div class="flex-1 flex flex-col overflow-hidden bg-lc-bg">
+          <div id="git-diff-header" class="px-4 py-2.5 border-b border-lc-border bg-[#222222] text-xs text-lc-muted shrink-0">Select a commit to inspect its diff</div>
+          <div id="git-diff-body" class="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Export ZIP -->
+      <div id="git-tab-export" class="git-tab-panel hidden flex-1 overflow-y-auto p-6 space-y-5 select-text">
+        <div class="bg-lc-bg border border-lc-border rounded-xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-white">Download Complete Local Git Repository (.zip)</h3>
+          <p class="text-xs text-lc-muted leading-relaxed">
+            Pure-JS zero-dependency ZIP archive with valid CRC32 checksums. Includes <code class="lc-code-inline">README.md</code>, <code class="lc-code-inline">solutions/&lt;slug&gt;.py</code>, <code class="lc-code-inline">.gitignore</code>, plus <code class="lc-code-inline">init-git-repo.sh</code> and <code class="lc-code-inline">init-git-repo.bat</code> to initialize a real local Git repository and replay your commit history.
+          </p>
+          <button id="btn-download-zip" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">⬇ Download python3-leetcode-repo.zip</button>
+        </div>
+        <div class="bg-lc-bg border border-lc-border rounded-xl p-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-white">Local Git Replay Commands</h4>
+            <button id="btn-copy-setup-cmds" class="px-2.5 py-1 rounded-md bg-lc-panel hover:bg-lc-panelHover border border-lc-border text-[11px] font-medium text-lc-accent transition">Copy</button>
+          </div>
+          <pre id="git-setup-cmds" class="p-3.5 rounded-lg bg-[#141414] border border-lc-border text-xs font-mono text-emerald-300 overflow-x-auto">unzip python3-leetcode-repo.zip -d python3-leetcode-repo
+cd python3-leetcode-repo
+chmod +x init-git-repo.sh && ./init-git-repo.sh
+# Windows: run init-git-repo.bat</pre>
+        </div>
+      </div>
+
+      <!-- Tab: GitHub Push -->
+      <div id="git-tab-github" class="git-tab-panel hidden flex-1 overflow-y-auto p-6 space-y-4 select-text">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-lc-bg border border-lc-border rounded-xl p-5">
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-lc-muted">GitHub Owner (username/org)</label>
+            <input id="gh-owner" type="text" placeholder="octocat" class="w-full bg-lc-panel border border-lc-border rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-lc-accent" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-lc-muted">Repository Name</label>
+            <input id="gh-repo" type="text" placeholder="python3-leetcode-solutions" class="w-full bg-lc-panel border border-lc-border rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-lc-accent" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-lc-muted">Branch</label>
+            <input id="gh-branch" type="text" value="main" class="w-full bg-lc-panel border border-lc-border rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-lc-accent" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-lc-muted">Personal Access Token (PAT with <code class="lc-code-inline">repo</code> scope)</label>
+            <input id="gh-pat" type="password" placeholder="ghp_xxxxxxxxxxxx" class="w-full bg-lc-panel border border-lc-border rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-lc-accent" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 bg-lc-bg border border-lc-border rounded-xl p-4">
+          <span class="text-xs text-lc-muted">Pushes <code class="lc-code-inline">solutions/&lt;slug&gt;.py</code> + updated <code class="lc-code-inline">README.md</code> via GitHub Contents REST API.</span>
+          <button id="btn-github-push" class="px-4 py-2 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition shrink-0">🚀 Push to GitHub</button>
+        </div>
+        <div id="gh-push-status" class="hidden rounded-xl p-4 text-xs border"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. SAFE STORAGE WRAPPER (Fallback to in-memory Map in sandboxed iframes)
+    // =========================================================================
+    const SafeStorage = (() => {
+      const memoryMap = new Map();
+      let useNative = false;
+      try {
+        const testKey = '__pycodelab_storage_test__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+        useNative = true;
+      } catch (e) {
+        useNative = false;
+      }
+      return {
+        getItem(key) {
+          try {
+            return useNative ? window.localStorage.getItem(key) : (memoryMap.has(key) ? memoryMap.get(key) : null);
+          } catch (e) {
+            return memoryMap.has(key) ? memoryMap.get(key) : null;
+          }
+        },
+        setItem(key, val) {
+          try {
+            if (useNative) window.localStorage.setItem(key, val);
+            else memoryMap.set(key, String(val));
+          } catch (e) {
+            memoryMap.set(key, String(val));
+          }
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 2. TOAST & GLOBAL ERROR HANDLERS
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-red-950/95 border-red-500/50 text-red-200',
+        info: 'bg-[#262626]/95 border-lc-border text-lc-text'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl max-w-sm ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    window.addEventListener('error', (ev) => {
+      showToast(`Error: ${ev.message || 'Unknown error'}`, 'error');
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const msg = ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason || 'Async error');
+      showToast(`Error: ${msg}`, 'error');
+    });
+
+    // =========================================================================
+    // 3. UTILITIES
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function formatVal(v) {
+      if (v === undefined) return 'None';
+      if (typeof v === 'string') return JSON.stringify(v);
+      try { return JSON.stringify(v); } catch (e) { return String(v); }
+    }
+
+    function slugify(str) {
+      return String(str || 'problem').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'problem';
+    }
+
+    function copyText(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg || 'Copied!', 'success'); }
+      catch (e) { showToast('Copy failed', 'error'); }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 4. 10 BUILT-IN CLASSIC PYTHON 3 PROBLEMS
+    // =========================================================================
+    const BUILTIN_PROBLEMS = [
+      {
+        id: 'two-sum', number: 1, title: 'Two Sum', difficulty: 'Easy', tags: ['Array', 'Hash Table'],
+        mode: 'function', funcName: 'twoSum', paramNames: ['nums', 'target'], orderInsensitive: true,
+        description: '<p>Given an array of integers <code class="lc-code-inline">nums</code> and an integer <code class="lc-code-inline">target</code>, return <em>indices of the two numbers such that they add up to <code class="lc-code-inline">target</code></em>.</p><p>You may assume that each input would have <strong>exactly one solution</strong>, and you may not use the same element twice. You can return the answer in any order.</p>',
+        examples: [
+          { input: 'nums = [2, 7, 11, 15], target = 9', output: '[0, 1]', explanation: 'Because nums[0] + nums[1] == 9, we return [0, 1].' },
+          { input: 'nums = [3, 2, 4], target = 6', output: '[1, 2]', explanation: '' }
+        ],
+        constraints: ['2 <= len(nums) <= 10^4', '-10^9 <= nums[i] <= 10^9', 'Only one valid answer exists.'],
+        hints: ['A brute force approach checks every pair in O(n^2).', 'Use a dictionary to store value -> index as you iterate once.'],
+        editorial: { approach: 'Iterate through nums with enumerate(), maintaining a dictionary seen[val] = idx. For each num, check if target - num is in seen.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
+        starterCode: 'class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        seen: Dict[int, int] = {}\n        for i, num in enumerate(nums):\n            comp = target - num\n            if comp in seen:\n                return [seen[comp], i]\n            seen[num] = i\n        return []\n',
+        sampleCases: [
+          { inputs: ['[2, 7, 11, 15]', '9'], expected: '[0, 1]' },
+          { inputs: ['[3, 2, 4]', '6'], expected: '[1, 2]' }
+        ],
+        hiddenCases: [
+          { inputs: ['[3, 3]', '6'], expected: '[0, 1]' },
+          { inputs: ['[-1, -2, -3, -4, -5]', '-8'], expected: '[2, 4]' },
+          { inputs: ['[0, 4, 3, 0]', '0'], expected: '[0, 3]' }
+        ]
+      },
+      {
+        id: 'valid-parentheses', number: 20, title: 'Valid Parentheses', difficulty: 'Easy', tags: ['String', 'Stack'],
+        mode: 'function', funcName: 'isValid', paramNames: ['s'], orderInsensitive: false,
+        description: '<p>Given a string <code class="lc-code-inline">s</code> containing just the characters <code class="lc-code-inline">(</code>, <code class="lc-code-inline">)</code>, <code class="lc-code-inline">{</code>, <code class="lc-code-inline">}</code>, <code class="lc-code-inline">[</code> and <code class="lc-code-inline">]</code>, determine if the input string is valid.</p>',
+        examples: [
+          { input: 's = "()"', output: 'True', explanation: '' },
+          { input: 's = "()[]{}"', output: 'True', explanation: '' },
+          { input: 's = "(]"', output: 'False', explanation: '' }
+        ],
+        constraints: ['1 <= len(s) <= 10^4', 's consists of parentheses only.'],
+        hints: ['Use a Python list as a stack.', 'Map each closing bracket to its matching opening bracket and check stack.pop().'],
+        editorial: { approach: 'Push opening brackets onto a stack; on closing brackets, ensure stack is non-empty and top matches.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
+        starterCode: 'class Solution:\n    def isValid(self, s: str) -> bool:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['"()"'], expected: 'True' },
+          { inputs: ['"()[]{}"'], expected: 'True' },
+          { inputs: ['"(]"'], expected: 'False' }
+        ],
+        hiddenCases: [
+          { inputs: ['"([{}])"'], expected: 'True' },
+          { inputs: ['"((("'], expected: 'False' },
+          { inputs: ['"]"'], expected: 'False' }
+        ]
+      },
+      {
+        id: 'best-time-stock', number: 121, title: 'Best Time to Buy and Sell Stock', difficulty: 'Easy', tags: ['Array', 'Dynamic Programming'],
+        mode: 'function', funcName: 'maxProfit', paramNames: ['prices'], orderInsensitive: false,
+        description: '<p>You are given an array <code class="lc-code-inline">prices</code> where <code class="lc-code-inline">prices[i]</code> is the price of a given stock on the <code class="lc-code-inline">i</code>th day. Return the maximum profit you can achieve from a single buy and sell. If you cannot achieve any profit, return <code class="lc-code-inline">0</code>.</p>',
+        examples: [
+          { input: 'prices = [7, 1, 5, 3, 6, 4]', output: '5', explanation: 'Buy on day 2 (price = 1) and sell on day 5 (price = 6), profit = 6-1 = 5.' },
+          { input: 'prices = [7, 6, 4, 3, 1]', output: '0', explanation: 'No profitable transaction.' }
+        ],
+        constraints: ['1 <= len(prices) <= 10^5', '0 <= prices[i] <= 10^4'],
+        hints: ['Track min_price seen so far.', 'Update max_profit = max(max_profit, price - min_price) at each step.'],
+        editorial: { approach: 'Single pass tracking the running minimum price and maximum profit.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
+        starterCode: 'class Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['[7, 1, 5, 3, 6, 4]'], expected: '5' },
+          { inputs: ['[7, 6, 4, 3, 1]'], expected: '0' }
+        ],
+        hiddenCases: [
+          { inputs: ['[2, 4, 1]'], expected: '2' },
+          { inputs: ['[1, 2]'], expected: '1' },
+          { inputs: ['[5]'], expected: '0' }
+        ]
+      },
+      {
+        id: 'maximum-subarray', number: 53, title: 'Maximum Subarray', difficulty: 'Medium', tags: ['Array', 'Dynamic Programming'],
+        mode: 'function', funcName: 'maxSubArray', paramNames: ['nums'], orderInsensitive: false,
+        description: '<p>Given an integer array <code class="lc-code-inline">nums</code>, find the contiguous subarray with the largest sum, and return its sum.</p>',
+        examples: [
+          { input: 'nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]', output: '6', explanation: 'The subarray [4,-1,2,1] has the largest sum 6.' },
+          { input: 'nums = [1]', output: '1', explanation: '' }
+        ],
+        constraints: ['1 <= len(nums) <= 10^5', '-10^4 <= nums[i] <= 10^4'],
+        hints: ['Use Kadane\'s Algorithm.', 'At each element x, cur = max(x, cur + x).'],
+        editorial: { approach: 'Kadane\'s algorithm maintains the best subarray ending at the current index.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
+        starterCode: 'class Solution:\n    def maxSubArray(self, nums: List[int]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['[-2, 1, -3, 4, -1, 2, 1, -5, 4]'], expected: '6' },
+          { inputs: ['[1]'], expected: '1' }
+        ],
+        hiddenCases: [
+          { inputs: ['[5, 4, -1, 7, 8]'], expected: '23' },
+          { inputs: ['[-3, -2, -5]'], expected: '-2' },
+          { inputs: ['[-1]'], expected: '-1' }
+        ]
+      },
+      {
+        id: 'merge-intervals', number: 56, title: 'Merge Intervals', difficulty: 'Medium', tags: ['Array', 'Sorting'],
+        mode: 'function', funcName: 'merge', paramNames: ['intervals'], orderInsensitive: false,
+        description: '<p>Given an array of <code class="lc-code-inline">intervals</code> where <code class="lc-code-inline">intervals[i] = [start_i, end_i]</code>, merge all overlapping intervals, and return an array of the non-overlapping intervals that cover all the intervals in the input.</p>',
+        examples: [
+          { input: 'intervals = [[1,3],[2,6],[8,10],[15,18]]', output: '[[1,6],[8,10],[15,18]]', explanation: 'Intervals [1,3] and [2,6] overlap and merge into [1,6].' },
+          { input: 'intervals = [[1,4],[4,5]]', output: '[[1,5]]', explanation: '' }
+        ],
+        constraints: ['1 <= len(intervals) <= 10^4', 'intervals[i].length == 2'],
+        hints: ['Sort intervals by their start time first.', 'Compare each interval\'s start with the end of the last merged interval.'],
+        editorial: { approach: 'Sort by start time, then linearly merge overlapping intervals into a result list.', timeComplexity: 'O(n log n)', spaceComplexity: 'O(n)' },
+        starterCode: 'class Solution:\n    def merge(self, intervals: List[List[int]]) -> List[List[int]]:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['[[1, 3], [2, 6], [8, 10], [15, 18]]'], expected: '[[1, 6], [8, 10], [15, 18]]' },
+          { inputs: ['[[1, 4], [4, 5]]'], expected: '[[1, 5]]' }
+        ],
+        hiddenCases: [
+          { inputs: ['[[1, 4], [0, 4]]'], expected: '[[0, 4]]' },
+          { inputs: ['[[1, 4], [2, 3]]'], expected: '[[1, 4]]' },
+          { inputs: ['[[1, 2]]'], expected: '[[1, 2]]' }
+        ]
+      },
+      {
+        id: 'group-anagrams', number: 49, title: 'Group Anagrams', difficulty: 'Medium', tags: ['Array', 'Hash Table', 'String'],
+        mode: 'function', funcName: 'groupAnagrams', paramNames: ['strs'], orderInsensitive: true,
+        description: '<p>Given an array of strings <code class="lc-code-inline">strs</code>, group the <strong>anagrams</strong> together. You can return the answer in <strong>any order</strong>.</p>',
+        examples: [
+          { input: 'strs = ["eat","tea","tan","ate","nat","bat"]', output: '[["bat"],["nat","tan"],["ate","eat","tea"]]', explanation: '' },
+          { input: 'strs = [""]', output: '[[""]]', explanation: '' }
+        ],
+        constraints: ['1 <= len(strs) <= 10^4', '0 <= len(strs[i]) <= 100'],
+        hints: ['Two strings are anagrams if their sorted tuple of characters is identical.', 'Use collections.defaultdict(list) keyed by tuple(sorted(s)).'],
+        editorial: { approach: 'Group strings in a defaultdict(list) using tuple(sorted(s)) as the hash key.', timeComplexity: 'O(n * k log k)', spaceComplexity: 'O(n * k)' },
+        starterCode: 'class Solution:\n    def groupAnagrams(self, strs: List[str]) -> List[List[str]]:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['["eat", "tea", "tan", "ate", "nat", "bat"]'], expected: '[["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]' },
+          { inputs: ['[""]'], expected: '[[""]]' }
+        ],
+        hiddenCases: [
+          { inputs: ['["a"]'], expected: '[["a"]]' },
+          { inputs: ['["ab", "ba", "cd"]'], expected: '[["ab", "ba"], ["cd"]]' },
+          { inputs: ['["", ""]'], expected: '[["", ""]]' }
+        ]
+      },
+      {
+        id: 'longest-substring', number: 3, title: 'Longest Substring Without Repeating Characters', difficulty: 'Medium', tags: ['Hash Table', 'String', 'Sliding Window'],
+        mode: 'function', funcName: 'lengthOfLongestSubstring', paramNames: ['s'], orderInsensitive: false,
+        description: '<p>Given a string <code class="lc-code-inline">s</code>, find the length of the <strong>longest substring</strong> without repeating characters.</p>',
+        examples: [
+          { input: 's = "abcabcbb"', output: '3', explanation: 'The answer is "abc", with the length of 3.' },
+          { input: 's = "bbbbb"', output: '1', explanation: 'The answer is "b", with the length of 1.' }
+        ],
+        constraints: ['0 <= len(s) <= 5 * 10^4'],
+        hints: ['Maintain a sliding window [left, right] with a dict mapping each char to its last seen index.'],
+        editorial: { approach: 'Expand right; if s[right] was seen at index >= left, advance left to seen[s[right]] + 1.', timeComplexity: 'O(n)', spaceComplexity: 'O(min(m, n))' },
+        starterCode: 'class Solution:\n    def lengthOfLongestSubstring(self, s: str) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['"abcabcbb"'], expected: '3' },
+          { inputs: ['"bbbbb"'], expected: '1' }
+        ],
+        hiddenCases: [
+          { inputs: ['"pwwkew"'], expected: '3' },
+          { inputs: ['""'], expected: '0' },
+          { inputs: ['"dvdf"'], expected: '3' }
+        ]
+      },
+      {
+        id: 'climbing-stairs', number: 70, title: 'Climbing Stairs', difficulty: 'Easy', tags: ['Math', 'Dynamic Programming'],
+        mode: 'function', funcName: 'climbStairs', paramNames: ['n'], orderInsensitive: false,
+        description: '<p>You are climbing a staircase. It takes <code class="lc-code-inline">n</code> steps to reach the top. Each time you can either climb <code class="lc-code-inline">1</code> or <code class="lc-code-inline">2</code> steps. In how many distinct ways can you climb to the top?</p>',
+        examples: [
+          { input: 'n = 2', output: '2', explanation: '1+1 or 2.' },
+          { input: 'n = 3', output: '3', explanation: '1+1+1, 1+2, or 2+1.' }
+        ],
+        constraints: ['1 <= n <= 45'],
+        hints: ['Ways(n) = Ways(n - 1) + Ways(n - 2).', 'Track only the last two Fibonacci numbers in O(1) space.'],
+        editorial: { approach: 'Iterative Fibonacci DP with two variables a, b = 1, 1.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
+        starterCode: 'class Solution:\n    def climbStairs(self, n: int) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['2'], expected: '2' },
+          { inputs: ['3'], expected: '3' }
+        ],
+        hiddenCases: [
+          { inputs: ['1'], expected: '1' },
+          { inputs: ['5'], expected: '8' },
+          { inputs: ['10'], expected: '89' }
+        ]
+      },
+      {
+        id: 'coin-change', number: 322, title: 'Coin Change', difficulty: 'Medium', tags: ['Array', 'Dynamic Programming', 'BFS'],
+        mode: 'function', funcName: 'coinChange', paramNames: ['coins', 'amount'], orderInsensitive: false,
+        description: '<p>You are given an integer array <code class="lc-code-inline">coins</code> representing coins of different denominations and an integer <code class="lc-code-inline">amount</code>. Return the <em>fewest number of coins</em> that you need to make up that amount. If that amount cannot be made up, return <code class="lc-code-inline">-1</code>.</p>',
+        examples: [
+          { input: 'coins = [1, 2, 5], amount = 11', output: '3', explanation: '11 = 5 + 5 + 1.' },
+          { input: 'coins = [2], amount = 3', output: '-1', explanation: '' }
+        ],
+        constraints: ['1 <= len(coins) <= 12', '0 <= amount <= 10^4'],
+        hints: ['Create dp = [float("inf")] * (amount + 1) with dp[0] = 0.'],
+        editorial: { approach: 'Bottom-up DP: for each a in 1..amount, dp[a] = min(dp[a], dp[a - c] + 1) for c <= a.', timeComplexity: 'O(amount * len(coins))', spaceComplexity: 'O(amount)' },
+        starterCode: 'class Solution:\n    def coinChange(self, coins: List[int], amount: int) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['[1, 2, 5]', '11'], expected: '3' },
+          { inputs: ['[2]', '3'], expected: '-1' }
+        ],
+        hiddenCases: [
+          { inputs: ['[1]', '0'], expected: '0' },
+          { inputs: ['[1, 3, 4]', '6'], expected: '2' },
+          { inputs: ['[2, 5, 10, 1]', '27'], expected: '4' }
+        ]
+      },
+      {
+        id: 'number-of-islands', number: 200, title: 'Number of Islands', difficulty: 'Medium', tags: ['Array', 'DFS', 'BFS', 'Matrix'],
+        mode: 'function', funcName: 'numIslands', paramNames: ['grid'], orderInsensitive: false,
+        description: '<p>Given an <code class="lc-code-inline">m x n</code> 2D binary grid <code class="lc-code-inline">grid</code> which represents a map of <code class="lc-code-inline">"1"</code>s (land) and <code class="lc-code-inline">"0"</code>s (water), return the number of islands.</p>',
+        examples: [
+          { input: 'grid = [["1","1","0"],["1","1","0"],["0","0","1"]]', output: '2', explanation: '' },
+          { input: 'grid = [["1","0","1"],["0","1","0"]]', output: '3', explanation: '' }
+        ],
+        constraints: ['1 <= m, n <= 300', 'grid[i][j] is "0" or "1".'],
+        hints: ['Iterate over every cell; when you find a "1", increment count and flood-fill (DFS/BFS) connected land to "0".'],
+        editorial: { approach: 'DFS/BFS flood fill marking visited land cells as "0".', timeComplexity: 'O(m * n)', spaceComplexity: 'O(m * n)' },
+        starterCode: 'class Solution:\n    def numIslands(self, grid: List[List[str]]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
+        sampleCases: [
+          { inputs: ['[["1","1","0"],["1","1","0"],["0","0","1"]]'], expected: '2' },
+          { inputs: ['[["1","0","1"],["0","1","0"]]'], expected: '3' }
+        ],
+        hiddenCases: [
+          { inputs: ['[["0","0"],["0","0"]]'], expected: '0' },
+          { inputs: ['[["1","1"],["1","1"]]'], expected: '1' },
+          { inputs: ['[["1"]]'], expected: '1' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. APPLICATION STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'pycodelab_state_v1';
+
+    const state = {
+      currentIdx: 0,
+      fontSize: 13.5,
+      customProblems: [],
+      codeByProblem: {},
+      solvedIds: [],
+      submissions: {},
+      sampleEdits: {},
+      customTestcases: {},
+      activeTestcaseTab: { type: 'sample', index: 0 },
+      sourceFilter: 'All',
+      searchQuery: '',
+      coachHistory: {},
+      revealFailedHidden: false,
+      lastOutcome: null,
+      pyodide: null,
+      pyodideStatus: 'loading', // 'loading' | 'ready' | 'fallback'
+      gitRepo: {
+        autoCommit: true,
+        config: {
+          repoName: 'python3-leetcode-repo',
+          branch: 'main',
+          authorName: 'PyCodeLab Developer',
+          authorEmail: 'dev@pycodelab.local',
+          ghOwner: '',
+          ghRepo: '',
+          ghPat: ''
+        },
+        commits: [],
+        files: {}
+      }
+    };
+
+    function getAllProblems() {
+      return [...state.customProblems, ...BUILTIN_PROBLEMS];
+    }
+
+    function getCurrentProblem() {
+      const all = getAllProblems();
+      if (state.currentIdx < 0 || state.currentIdx >= all.length) state.currentIdx = 0;
+      return all[state.currentIdx];
+    }
+
+    function loadState() {
+      const raw = SafeStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          state.fontSize = parsed.fontSize || 13.5;
+          state.customProblems = parsed.customProblems || [];
+          state.codeByProblem = parsed.codeByProblem || {};
+          state.solvedIds = parsed.solvedIds || [];
+          state.submissions = parsed.submissions || {};
+          state.customTestcases = parsed.customTestcases || {};
+          if (parsed.gitRepo) {
+            state.gitRepo.autoCommit = parsed.gitRepo.autoCommit !== undefined ? parsed.gitRepo.autoCommit : true;
+            state.gitRepo.config = { ...state.gitRepo.config, ...(parsed.gitRepo.config || {}) };
+            state.gitRepo.commits = parsed.gitRepo.commits || [];
+            state.gitRepo.files = parsed.gitRepo.files || {};
+          }
+        } catch (e) { /* ignore malformed storage */ }
+      }
+      ensureBaseGitFiles();
+    }
+
+    function saveState() {
+      SafeStorage.setItem(STORAGE_KEY, JSON.stringify({
+        fontSize: state.fontSize,
+        customProblems: state.customProblems,
+        codeByProblem: state.codeByProblem,
+        solvedIds: state.solvedIds,
+        submissions: state.submissions,
+        customTestcases: state.customTestcases,
+        gitRepo: state.gitRepo
+      }));
+    }
+
+    // =========================================================================
+    // 6. PYODIDE WASM LOADER + PYTHON 3 EXECUTION HARNESS
+    // =========================================================================
+    function updateRuntimeBadge(status, label) {
+      state.pyodideStatus = status;
+      const badge = document.getElementById('runtime-status-badge');
+      const dot = document.getElementById('runtime-status-dot');
+      const txt = document.getElementById('runtime-status-text');
+      if (!badge || !dot || !txt) return;
+      txt.textContent = label;
+      if (status === 'ready') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-300';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+      } else if (status === 'fallback') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 text-[11px] font-mono text-purple-300';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-purple-400';
+      } else {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+      }
+    }
+
+    const PYODIDE_HARNESS = `
+import sys, io, json, ast, re, copy, math, heapq, bisect, itertools, functools, collections, time, traceback
+from typing import List, Optional, Dict, Set, Tuple, Any
+
+def _parse_py_val(s):
+    if not isinstance(s, str):
+        return s
+    t = s.strip()
+    if t == "":
+        return ""
+    try:
+        return json.loads(t)
+    except Exception:
+        pass
+    try:
+        return ast.literal_eval(t)
+    except Exception:
+        return t
+
+def _normalize_unordered(val):
+    if isinstance(val, list):
+        normed = [_normalize_unordered(x) for x in val]
+        try:
+            return sorted(normed)
+        except TypeError:
+            return sorted(normed, key=lambda x: repr(x))
+    return val
+
+def _compare(actual, expected, order_insensitive=False):
+    if order_insensitive:
+        return _normalize_unordered(actual) == _normalize_unordered(expected)
+    return actual == expected
+
+def _run_python_suite(user_code, mode, func_name, order_insensitive, cases_json):
+    cases = json.loads(cases_json)
+    results = []
+    total_ms = 0.0
+
+    # Auto-detect stdin mode if code uses input() or sys.stdin
+    is_stdin = (mode == "stdin") or bool(re.search(r"\\binput\\s*\\(|sys\\.stdin", user_code))
+
+    if is_stdin:
+        try:
+            compiled = compile(user_code, "<solution.py>", "exec")
+        except SyntaxError as e:
+            return json.dumps({
+                "status": "SyntaxError",
+                "compileError": f"SyntaxError on line {e.lineno}: {e.msg}\\n{e.text or ''}",
+                "runtimeMs": 0,
+                "results": []
+            })
+
+        for tc in cases:
+            raw_in = tc["inputs"][0] if tc["inputs"] else ""
+            old_stdin, old_stdout = sys.stdin, sys.stdout
+            sys.stdin = io.StringIO(str(raw_in))
+            buf = io.StringIO()
+            sys.stdout = buf
+            t0 = time.perf_counter()
+            err = None
+            try:
+                ns = {"__name__": "__main__"}
+                exec(compiled, ns)
+            except Exception:
+                err = traceback.format_exc(limit=4)
+            finally:
+                dt = (time.perf_counter() - t0) * 1000.0
+                sys.stdin, sys.stdout = old_stdin, old_stdout
+
+            total_ms += dt
+            out_str = buf.getvalue().strip()
+            has_exp = tc.get("hasExpected", False)
+            exp_str = str(tc.get("expected", "")).strip()
+            passed = (err is None) and ((not has_exp) or (out_str == exp_str))
+            results.append({
+                "inputs": tc["inputs"],
+                "expected": exp_str,
+                "actual": out_str,
+                "passed": passed,
+                "stdout": out_str,
+                "error": err,
+                "runtimeMs": round(dt, 2),
+                "category": tc["category"],
+                "label": tc["label"],
+                "hasExpected": has_exp
+            })
+    else:
+        ns = {
+            "List": List, "Optional": Optional, "Dict": Dict, "Set": Set, "Tuple": Tuple, "Any": Any,
+            "collections": collections, "heapq": heapq, "bisect": bisect, "math": math,
+            "itertools": itertools, "functools": functools, "sys": sys, "io": io,
+            "json": json, "ast": ast, "re": re, "copy": copy
+        }
+        try:
+            compiled = compile(user_code, "<solution.py>", "exec")
+            exec(compiled, ns)
+        except SyntaxError as e:
+            return json.dumps({
+                "status": "SyntaxError",
+                "compileError": f"SyntaxError on line {e.lineno}: {e.msg}\\n{e.text or ''}",
+                "runtimeMs": 0,
+                "results": []
+            })
+        except Exception:
+            return json.dumps({
+                "status": "Runtime Error",
+                "compileError": traceback.format_exc(limit=4),
+                "runtimeMs": 0,
+                "results": []
+            })
+
+        target_fn = None
+        if "Solution" in ns and isinstance(ns["Solution"], type):
+            inst = ns["Solution"]()
+            if func_name and hasattr(inst, func_name):
+                target_fn = getattr(inst, func_name)
+            else:
+                for k, v in ns["Solution"].__dict__.items():
+                    if not k.startswith("_") and callable(v):
+                        target_fn = getattr(inst, k)
+                        break
+        if target_fn is None:
+            if func_name and func_name in ns and callable(ns[func_name]):
+                target_fn = ns[func_name]
+            else:
+                for k, v in ns.items():
+                    if not k.startswith("_") and callable(v) and getattr(v, "__module__", None) is None:
+                        target_fn = v
+                        break
+
+        if target_fn is None:
+            return json.dumps({
+                "status": "Runtime Error",
+                "compileError": f"Could not find class Solution.{func_name or 'solve'} or a callable function in your Python 3 code.",
+                "runtimeMs": 0,
+                "results": []
+            })
+
+        for tc in cases:
+            parsed_args = [_parse_py_val(x) for x in tc["inputs"]]
+            args_copy = copy.deepcopy(parsed_args)
+            has_exp = tc.get("hasExpected", False)
+            exp_val = _parse_py_val(tc["expected"]) if has_exp else None
+
+            old_stdout = sys.stdout
+            buf = io.StringIO()
+            sys.stdout = buf
+            t0 = time.perf_counter()
+            err = None
+            actual = None
+            try:
+                actual = target_fn(*args_copy)
+            except Exception:
+                err = traceback.format_exc(limit=4)
+            finally:
+                dt = (time.perf_counter() - t0) * 1000.0
+                sys.stdout = old_stdout
+
+            total_ms += dt
+            passed = (err is None) and ((not has_exp) or _compare(actual, exp_val, order_insensitive))
+            results.append({
+                "inputs": tc["inputs"],
+                "expected": repr(exp_val) if has_exp else "",
+                "actual": repr(actual) if err is None else "",
+                "passed": passed,
+                "stdout": buf.getvalue().rstrip("\\n"),
+                "error": err,
+                "runtimeMs": round(dt, 2),
+                "category": tc["category"],
+                "label": tc["label"],
+                "hasExpected": has_exp
+            })
+
+    any_err = any(r["error"] for r in results)
+    all_pass = all(r["passed"] for r in results)
+    status = "Runtime Error" if any_err else ("Accepted" if all_pass else "Wrong Answer")
+    return json.dumps({
+        "status": status,
+        "compileError": None,
+        "runtimeMs": max(1, round(total_ms)),
+        "results": results
+    })
+`;
+
+    function initPyodideAsync() {
+      updateRuntimeBadge('loading', 'Pyodide Loading...');
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.js';
+      script.async = true;
+      script.onload = async () => {
+        try {
+          if (typeof window.loadPyodide !== 'function') throw new Error('loadPyodide unavailable');
+          const py = await window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v314.0.7/full/' });
+          await py.runPythonAsync(PYODIDE_HARNESS);
+          state.pyodide = py;
+          updateRuntimeBadge('ready', 'Python 3.14 Ready (WASM)');
+          showToast('Python 3.14 WASM runtime ready!', 'success');
+        } catch (err) {
+          state.pyodide = null;
+          updateRuntimeBadge('fallback', 'AI Judge Fallback');
+        }
+      };
+      script.onerror = () => {
+        state.pyodide = null;
+        updateRuntimeBadge('fallback', 'AI Judge Fallback');
+      };
+      document.head.appendChild(script);
+    }
+
+    // =========================================================================
+    // 7. GEMINI API HELPER (Fallback Judge, AI Coach, AI Smart Parse)
+    // =========================================================================
+    async function callGeminiAPI(payload) {
+      const apiKey = "";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      let delay = 1000;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) return await res.json();
+        if (res.status === 429 || res.status >= 500) {
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        const errText = await res.text();
+        throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 160)}`);
+      }
+      throw new Error('Gemini API request failed after retries.');
+    }
+
+    async function executePythonViaPyodide(problem, code, testCases) {
+      const py = state.pyodide;
+      py.globals.set('_u_code', code);
+      py.globals.set('_u_mode', problem.mode || 'function');
+      py.globals.set('_u_func', problem.funcName || '');
+      py.globals.set('_u_order', !!problem.orderInsensitive);
+      py.globals.set('_u_cases', JSON.stringify(testCases));
+      const outJson = await py.runPythonAsync('_run_python_suite(_u_code, _u_mode, _u_func, _u_order, _u_cases)');
+      return JSON.parse(outJson);
+    }
+
+    async function executePythonViaGemini(problem, code, testCases) {
+      const prompt = `You are a strict Python 3 online judge for "${problem.title}" (mode: ${problem.mode || 'function'}, orderInsensitive: ${!!problem.orderInsensitive}).
+Evaluate the Python 3 code against every test case below. Return ONLY valid JSON matching the schema.
+CODE:
+${code}
+
+TEST CASES:
+${JSON.stringify(testCases.map((tc, i) => ({ index: i, inputs: tc.inputs, expected: tc.hasExpected ? tc.expected : null })))}`;
+
+      const data = await callGeminiAPI({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              compileError: { type: 'STRING', nullable: true },
+              runtimeMs: { type: 'INTEGER' },
+              results: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    passed: { type: 'BOOLEAN' },
+                    actual: { type: 'STRING' },
+                    stdout: { type: 'STRING' },
+                    error: { type: 'STRING', nullable: true }
+                  },
+                  required: ['passed', 'actual']
+                }
+              }
+            },
+            required: ['results']
+          }
+        }
+      });
+
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!raw) throw new Error('Empty response from Gemini AI Judge.');
+      const parsed = JSON.parse(raw);
+      if (parsed.compileError) {
+        return { status: 'SyntaxError', compileError: parsed.compileError, runtimeMs: 0, results: [] };
+      }
+
+      const merged = testCases.map((tc, i) => {
+        const r = (parsed.results && parsed.results[i]) || { passed: false, actual: '', stdout: '', error: 'No result' };
+        return {
+          inputs: tc.inputs,
+          expected: tc.expected,
+          actual: r.actual,
+          passed: !tc.hasExpected && !r.error ? true : !!r.passed,
+          stdout: r.stdout || '',
+          error: r.error || null,
+          runtimeMs: Math.max(1, Math.round((parsed.runtimeMs || 15) / Math.max(1, testCases.length))),
+          category: tc.category,
+          label: tc.label,
+          hasExpected: tc.hasExpected
+        };
+      });
+
+      const anyErr = merged.some(r => r.error);
+      const allPass = merged.every(r => r.passed);
+      return {
+        status: anyErr ? 'Runtime Error' : (allPass ? 'Accepted' : 'Wrong Answer'),
+        compileError: null,
+        runtimeMs: parsed.runtimeMs || 15,
+        results: merged
+      };
+    }
+
+    // =========================================================================
+    // 8. RENDERING: LEFT PANE, EDITOR, TESTCASES, RESULTS, DRAWER
+    // =========================================================================
+    function getDiffBadgeClass(diff) {
+      if (diff === 'Easy') return 'bg-lc-easy/15 text-lc-easy border-lc-easy/30';
+      if (diff === 'Hard') return 'bg-lc-hard/15 text-lc-hard border-lc-hard/30';
+      return 'bg-lc-medium/15 text-lc-medium border-lc-medium/30';
+    }
+
+    function renderAll() {
+      const p = getCurrentProblem();
+      const navTitle = document.getElementById('nav-current-title');
+      const navDiff = document.getElementById('nav-current-diff');
+      if (navTitle) navTitle.textContent = `${p.number}. ${p.title}`;
+      if (navDiff) {
+        navDiff.textContent = p.difficulty;
+        navDiff.className = `text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getDiffBadgeClass(p.difficulty)}`;
+      }
+      const navGit = document.getElementById('nav-git-count');
+      if (navGit) navGit.textContent = String(state.gitRepo.commits.length);
+      const navAuto = document.getElementById('nav-autocommit-toggle');
+      if (navAuto) navAuto.checked = !!state.gitRepo.autoCommit;
+
+      renderDescription(p);
+      renderHints(p);
+      renderEditorial(p);
+      renderSubmissions(p);
+      renderCoach(p);
+      loadEditorForProblem(p);
+      renderTestcases(p);
+      renderDrawer();
+      updateSolvedCounter();
+    }
+
+    function renderDescription(p) {
+      const el = document.getElementById('tab-description');
+      const isSolved = state.solvedIds.includes(p.id);
+      const sampleCount = (p.sampleCases || []).length;
+      const hiddenCount = (p.hiddenCases || []).length;
+
+      el.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h1 class="text-lg font-bold text-white">${escapeHtml(p.number)}. ${escapeHtml(p.title)}</h1>
+            ${isSolved ? '<span class="text-xs font-semibold text-lc-easy shrink-0">✓ Solved</span>' : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getDiffBadgeClass(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-lc-bg border border-lc-border text-lc-muted">${sampleCount} Sample &bull; ${hiddenCount} Hidden</span>
+            ${p.mode === 'stdin' ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">stdin/stdout</span>' : ''}
+            ${p.isCustom ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-lc-accent/15 text-lc-accent border border-lc-accent/30">Custom</span>' : ''}
+            ${(p.tags || []).map(t => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-lc-bg border border-lc-border text-lc-muted">${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </div>
+        <div class="text-xs sm:text-[13px] text-lc-text/90 leading-relaxed space-y-2.5">${p.description}</div>
+        <div class="space-y-2.5">
+          ${(p.examples || []).map((ex, i) => `
+            <div class="bg-lc-bg border border-lc-border rounded-xl p-3 space-y-1 text-xs font-mono">
+              <div class="font-sans font-semibold text-white mb-1">Example ${i + 1}:</div>
+              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Input:</span> ${escapeHtml(ex.input)}</div>
+              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Output:</span> ${escapeHtml(ex.output)}</div>
+              ${ex.explanation ? `<div class="font-sans text-lc-muted pt-0.5"><span class="font-semibold text-lc-text">Explanation:</span> ${escapeHtml(ex.explanation)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+        ${(p.constraints && p.constraints.length) ? `
+          <div class="space-y-1.5">
+            <div class="text-xs font-semibold text-white">Constraints:</div>
+            <ul class="list-disc list-inside space-y-1 text-xs text-lc-muted font-mono">
+              ${p.constraints.map(c => `<li>${escapeHtml(c)}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        ${p.rawSource ? `
+          <details class="bg-lc-bg border border-lc-border rounded-xl overflow-hidden">
+            <summary class="px-3.5 py-2 text-xs font-semibold text-lc-muted cursor-pointer hover:text-white">📄 View Raw Source (Hidden Tests Masked)</summary>
+            <pre class="p-3 text-[11px] font-mono text-lc-muted border-t border-lc-border whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(p.rawSource)}</pre>
+          </details>
+        ` : ''}
+      `;
+    }
+
+    function renderHints(p) {
+      const el = document.getElementById('tab-hints');
+      const hints = p.hints || [];
+      el.innerHTML = hints.length ? hints.map((h, i) => `
+        <details class="bg-lc-bg border border-lc-border rounded-xl overflow-hidden">
+          <summary class="px-4 py-2.5 text-xs font-semibold text-lc-accent cursor-pointer hover:bg-lc-panelHover">💡 Hint ${i + 1}</summary>
+          <div class="px-4 py-3 text-xs text-lc-text border-t border-lc-border leading-relaxed">${escapeHtml(h)}</div>
+        </details>
+      `).join('') : '<div class="text-xs text-lc-muted">No hints available. Try asking the AI Coach!</div>';
+    }
+
+    function renderEditorial(p) {
+      const el = document.getElementById('tab-editorial');
+      const ed = p.editorial || { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: 'N/A', spaceComplexity: 'N/A' };
+      el.innerHTML = `
+        <div class="bg-lc-bg border border-lc-border rounded-xl p-4 space-y-3">
+          <h3 class="text-sm font-bold text-white">Python 3 Editorial</h3>
+          <p class="text-xs text-lc-text/90 leading-relaxed">${escapeHtml(ed.approach)}</p>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-lc-border text-xs font-mono">
+            <div><span class="text-lc-muted block text-[10px]">TIME COMPLEXITY</span><span class="text-lc-accent">${escapeHtml(ed.timeComplexity)}</span></div>
+            <div><span class="text-lc-muted block text-[10px]">SPACE COMPLEXITY</span><span class="text-lc-easy">${escapeHtml(ed.spaceComplexity)}</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSubmissions(p) {
+      const el = document.getElementById('tab-submissions');
+      const list = state.submissions[p.id] || [];
+      if (!list.length) {
+        el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">No Python 3 submissions yet for this problem.</div>';
+        return;
+      }
+      el.innerHTML = list.map((sub, idx) => `
+        <div class="bg-lc-bg border border-lc-border rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold ${sub.status === 'Accepted' ? 'text-lc-easy' : 'text-lc-hard'}">${escapeHtml(sub.status)}</div>
+            <div class="text-[11px] text-lc-muted font-mono">Python 3 &bull; ${sub.runtime} ms &bull; ${sub.passedCount}/${sub.totalCount} passed &bull; ${escapeHtml(sub.timestamp)}</div>
+          </div>
+          <button data-load-sub="${idx}" class="load-sub-btn px-2.5 py-1 rounded-lg bg-lc-panel hover:bg-lc-panelHover border border-lc-border text-[11px] text-lc-text transition">Load Code</button>
+        </div>
+      `).join('');
+
+      el.querySelectorAll('.load-sub-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = list[Number(btn.dataset.loadSub)];
+          if (!s) return;
+          const editor = document.getElementById('code-editor');
+          editor.value = s.code;
+          state.codeByProblem[p.id] = s.code;
+          updateLineNumbers();
+          saveState();
+          showToast('Loaded Python 3 submission into editor', 'info');
+        });
+      });
+    }
+
+    function updateSolvedCounter() {
+      const el = document.getElementById('solved-counter');
+      if (el) el.textContent = `${state.solvedIds.length} / ${getAllProblems().length} Solved`;
+    }
+
+    // =========================================================================
+    // 9. PYTHON 3 CODE EDITOR LOGIC (4-Space Tab, Shift+Tab, Smart Auto-Indent)
+    // =========================================================================
+    function loadEditorForProblem(p) {
+      const editor = document.getElementById('code-editor');
+      editor.value = state.codeByProblem[p.id] !== undefined ? state.codeByProblem[p.id] : (p.starterCode || '# Write your Python 3 solution here\n');
+      applyEditorFontSize();
+      updateLineNumbers();
+    }
+
+    function applyEditorFontSize() {
+      const editor = document.getElementById('code-editor');
+      const ln = document.getElementById('line-numbers');
+      editor.style.fontSize = `${state.fontSize}px`;
+      ln.style.fontSize = `${state.fontSize}px`;
+    }
+
+    function updateLineNumbers() {
+      const editor = document.getElementById('code-editor');
+      const ln = document.getElementById('line-numbers');
+      const count = editor.value.split('\n').length;
+      let out = '';
+      for (let i = 1; i <= count; i++) out += i + '\n';
+      ln.textContent = out;
+      ln.scrollTop = editor.scrollTop;
+    }
+
+    // =========================================================================
+    // 10. TESTCASE MANAGER (Sample + Persistent Custom Test Cases)
+    // =========================================================================
+    function getSampleCases(p) {
+      if (!state.sampleEdits[p.id]) {
+        state.sampleEdits[p.id] = (p.sampleCases || []).map(tc => ({
+          inputs: (tc.inputs || []).map(v => String(v)),
+          expected: tc.expected !== undefined ? String(tc.expected) : ''
+        }));
+        if (!state.sampleEdits[p.id].length) {
+          state.sampleEdits[p.id].push({ inputs: [''], expected: '' });
+        }
+      }
+      return state.sampleEdits[p.id];
+    }
+
+    function getCustomCases(p) {
+      if (!state.customTestcases[p.id]) state.customTestcases[p.id] = [];
+      return state.customTestcases[p.id];
+    }
+
+    function renderTestcases(p) {
+      const samples = getSampleCases(p);
+      const customs = getCustomCases(p);
+      let tab = state.activeTestcaseTab || { type: 'sample', index: 0 };
+      if (tab.type === 'custom' && tab.index >= customs.length) tab = { type: 'sample', index: 0 };
+      if (tab.type === 'sample' && tab.index >= samples.length) tab = { type: 'sample', index: 0 };
+      state.activeTestcaseTab = tab;
+
+      const tabsEl = document.getElementById('testcase-tabs');
+      tabsEl.innerHTML = '';
+
+      samples.forEach((_, i) => {
+        const active = tab.type === 'sample' && tab.index === i;
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1 rounded-lg text-xs font-medium transition ${active ? 'bg-lc-panelHover text-white border border-lc-border' : 'bg-lc-bg text-lc-muted hover:text-white border border-transparent'}`;
+        btn.textContent = `Case ${i + 1}`;
+        btn.addEventListener('click', () => { state.activeTestcaseTab = { type: 'sample', index: i }; renderTestcases(p); });
+        tabsEl.appendChild(btn);
+      });
+
+      customs.forEach((_, i) => {
+        const active = tab.type === 'custom' && tab.index === i;
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? 'bg-lc-accent/20 text-lc-accent border border-lc-accent/50' : 'bg-lc-accent/10 text-lc-accent/80 hover:text-lc-accent border border-lc-accent/20'}`;
+        btn.textContent = `Custom ${i + 1}`;
+        btn.addEventListener('click', () => { state.activeTestcaseTab = { type: 'custom', index: i }; renderTestcases(p); });
+        tabsEl.appendChild(btn);
+      });
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-lc-bg hover:bg-lc-panelHover text-lc-accent border border-dashed border-lc-accent/50 transition';
+      addBtn.textContent = '+ Custom Test Case';
+      addBtn.addEventListener('click', () => {
+        const templateInputs = samples[0] ? [...samples[0].inputs] : Array((p.paramNames && p.paramNames.length) || 1).fill('');
+        customs.push({ inputs: templateInputs, expected: '' });
+        state.activeTestcaseTab = { type: 'custom', index: customs.length - 1 };
+        saveState();
+        renderTestcases(p);
+      });
+      tabsEl.appendChild(addBtn);
+
+      if (customs.length > 0) {
+        const resetBtn = document.createElement('button');
+        resetBtn.className = 'ml-auto px-2 py-1 text-[11px] text-lc-muted hover:text-lc-hard transition';
+        resetBtn.textContent = 'Reset Custom';
+        resetBtn.addEventListener('click', () => {
+          state.customTestcases[p.id] = [];
+          state.activeTestcaseTab = { type: 'sample', index: 0 };
+          saveState();
+          renderTestcases(p);
+          showToast('Cleared custom test cases', 'info');
+        });
+        tabsEl.appendChild(resetBtn);
+      }
+
+      const inputsEl = document.getElementById('testcase-inputs');
+      const isCustom = tab.type === 'custom';
+      const activeCase = isCustom ? customs[tab.index] : samples[tab.index];
+      const isStdin = p.mode === 'stdin';
+      const paramNames = (p.paramNames && p.paramNames.length) ? p.paramNames : ['input'];
+
+      inputsEl.innerHTML = '';
+      if (isCustom) {
+        const bar = document.createElement('div');
+        bar.className = 'flex flex-wrap items-center justify-between gap-2 pb-1';
+        bar.innerHTML = `<span class="text-[11px] text-lc-accent font-semibold">Custom Test Case #${tab.index + 1} <span class="text-lc-muted font-normal">(Expected Output optional)</span></span>`;
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1.5';
+
+        const runOne = document.createElement('button');
+        runOne.className = 'px-2.5 py-1 rounded-md bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-[11px] font-semibold text-emerald-400 transition';
+        runOne.textContent = '▶ Run This Case';
+        runOne.addEventListener('click', () => runOrSubmit(false, tab.index));
+
+        const delOne = document.createElement('button');
+        delOne.className = 'px-2 py-1 rounded-md bg-lc-hard/15 hover:bg-lc-hard/25 border border-lc-hard/30 text-[11px] text-lc-hard transition';
+        delOne.textContent = 'Delete';
+        delOne.addEventListener('click', () => {
+          customs.splice(tab.index, 1);
+          state.activeTestcaseTab = customs.length ? { type: 'custom', index: Math.max(0, tab.index - 1) } : { type: 'sample', index: 0 };
+          saveState();
+          renderTestcases(p);
+        });
+
+        actions.appendChild(runOne);
+        actions.appendChild(delOne);
+        bar.appendChild(actions);
+        inputsEl.appendChild(bar);
+      }
+
+      if (isStdin) {
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1';
+        wrap.innerHTML = '<label class="text-[11px] font-mono text-lc-muted">stdin =</label>';
+        const ta = document.createElement('textarea');
+        ta.rows = 3;
+        ta.value = activeCase.inputs[0] ?? '';
+        ta.className = 'w-full bg-lc-bg border border-lc-border rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-lc-accent';
+        ta.addEventListener('input', () => {
+          activeCase.inputs[0] = ta.value;
+          if (isCustom) saveState();
+        });
+        wrap.appendChild(ta);
+        inputsEl.appendChild(wrap);
+      } else {
+        paramNames.forEach((name, pIdx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'space-y-1';
+          wrap.innerHTML = `<label class="text-[11px] font-mono text-lc-muted">${escapeHtml(name)} =</label>`;
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = activeCase.inputs[pIdx] ?? '';
+          inp.className = 'w-full bg-lc-bg border border-lc-border rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-lc-accent';
+          inp.addEventListener('input', () => {
+            activeCase.inputs[pIdx] = inp.value;
+            if (isCustom) saveState();
+          });
+          wrap.appendChild(inp);
+          inputsEl.appendChild(wrap);
+        });
+      }
+
+      const expWrap = document.createElement('div');
+      expWrap.className = 'space-y-1';
+      expWrap.innerHTML = `<label class="text-[11px] font-mono text-lc-muted">expected ${isCustom ? '(optional)' : ''} =</label>`;
+      const expInp = document.createElement('input');
+      expInp.type = 'text';
+      expInp.placeholder = isCustom ? 'Leave blank to inspect actual output & stdout...' : '';
+      expInp.value = activeCase.expected ?? '';
+      expInp.className = 'w-full bg-lc-bg border border-lc-border rounded-lg px-3 py-1.5 text-xs font-mono text-lc-easy placeholder-lc-muted/60 focus:outline-none focus:border-lc-accent';
+      expInp.addEventListener('input', () => {
+        activeCase.expected = expInp.value;
+        if (isCustom) saveState();
+      });
+      expWrap.appendChild(expInp);
+      inputsEl.appendChild(expWrap);
+    }
+
+    // =========================================================================
+    // 11. RUN & SUBMIT PIPELINE (Pyodide WASM + Gemini Fallback)
+    // =========================================================================
+    async function runOrSubmit(isSubmit, singleCustomIdx = null) {
+      const p = getCurrentProblem();
+      const code = document.getElementById('code-editor').value;
+      const btnRun = document.getElementById('btn-run');
+      const btnSubmit = document.getElementById('btn-submit');
+      btnRun.disabled = true; btnSubmit.disabled = true;
+      btnRun.classList.add('opacity-60'); btnSubmit.classList.add('opacity-60');
+
+      switchConsoleTab('result');
+      const resultEl = document.getElementById('console-result');
+      resultEl.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center py-8 gap-2.5 text-lc-muted">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-lc-accent dot-1"></span>
+            <span class="w-2 h-2 rounded-full bg-lc-accent dot-2"></span>
+            <span class="w-2 h-2 rounded-full bg-lc-accent dot-3"></span>
+          </div>
+          <span class="text-xs">${state.pyodide ? 'Executing Python 3 in Pyodide WASM...' : 'Evaluating Python 3 via Gemini AI Judge...'}</span>
+        </div>
+      `;
+
+      const packCase = (tc, category, label) => {
+        const hasExpected = tc.expected !== undefined && String(tc.expected).trim() !== '';
+        return {
+          inputs: (tc.inputs || []).map(v => String(v)),
+          expected: hasExpected ? String(tc.expected) : '',
+          hasExpected,
+          category,
+          label
+        };
+      };
+
+      const samples = getSampleCases(p);
+      const customs = getCustomCases(p);
+      let testCases = [];
+      if (singleCustomIdx !== null) {
+        testCases = [packCase(customs[singleCustomIdx], 'custom', `Custom ${singleCustomIdx + 1}`)];
+      } else if (isSubmit) {
+        const sCases = samples.map((tc, i) => packCase(tc, 'sample', `Case ${i + 1}`));
+        const hCases = (p.hiddenCases || []).map((tc, i) => packCase(tc, 'hidden', `Hidden ${i + 1}`));
+        testCases = [...sCases, ...hCases];
+      } else {
+        const sCases = samples.map((tc, i) => packCase(tc, 'sample', `Case ${i + 1}`));
+        const cCases = customs.map((tc, i) => packCase(tc, 'custom', `Custom ${i + 1}`));
+        testCases = [...sCases, ...cCases];
+      }
+
+      try {
+        const outcome = state.pyodide
+          ? await executePythonViaPyodide(p, code, testCases)
+          : await executePythonViaGemini(p, code, testCases);
+
+        state.revealFailedHidden = false;
+        state.lastOutcome = { p, outcome, isSubmit };
+        renderTestResults(p, outcome, isSubmit);
+
+        if (isSubmit && !outcome.compileError) {
+          const passedCount = outcome.results.filter(r => r.passed).length;
+          const totalCount = outcome.results.length;
+          const subObj = {
+            status: outcome.status,
+            runtime: outcome.runtimeMs || 0,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            code,
+            passedCount,
+            totalCount
+          };
+          if (!state.submissions[p.id]) state.submissions[p.id] = [];
+          state.submissions[p.id].unshift(subObj);
+
+          if (outcome.status === 'Accepted' && !state.solvedIds.includes(p.id)) {
+            state.solvedIds.push(p.id);
+          }
+
+          if (state.gitRepo.autoCommit && outcome.status === 'Accepted') {
+            createGitCommit(p, subObj);
+          }
+
+          saveState();
+          renderSubmissions(p);
+          renderDescription(p);
+          renderDrawer();
+          updateSolvedCounter();
+          showToast(`${outcome.status} (${passedCount}/${totalCount} passed)`, outcome.status === 'Accepted' ? 'success' : 'error');
+        }
+      } catch (err) {
+        renderErrorResult('Execution Error', err.message || String(err));
+      } finally {
+        btnRun.disabled = false; btnSubmit.disabled = false;
+        btnRun.classList.remove('opacity-60'); btnSubmit.classList.remove('opacity-60');
+      }
+    }
+
+    function renderErrorResult(title, msg) {
+      const pill = document.getElementById('console-status-pill');
+      pill.textContent = title;
+      pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-lc-hard/15 text-lc-hard';
+      pill.classList.remove('hidden');
+      document.getElementById('console-result').innerHTML = `
+        <div class="bg-lc-hard/10 border border-lc-hard/30 rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-bold text-lc-hard">${escapeHtml(title)}</div>
+          <pre class="text-xs font-mono text-red-200 whitespace-pre-wrap">${escapeHtml(msg)}</pre>
+        </div>
+      `;
+    }
+
+    function renderTestResults(p, outcome, isSubmit) {
+      const pill = document.getElementById('console-status-pill');
+      if (outcome.compileError) {
+        renderErrorResult(outcome.status || 'SyntaxError', outcome.compileError);
+        return;
+      }
+      const isAcc = outcome.status === 'Accepted';
+      pill.textContent = outcome.status;
+      pill.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${isAcc ? 'bg-lc-easy/15 text-lc-easy' : 'bg-lc-hard/15 text-lc-hard'}`;
+      pill.classList.remove('hidden');
+
+      const results = outcome.results || [];
+      const passedCount = results.filter(r => r.passed).length;
+      const hasFailedHidden = results.some(r => r.category === 'hidden' && !r.passed);
+
+      const container = document.getElementById('console-result');
+      container.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-lc-border">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="text-sm font-bold ${isAcc ? 'text-lc-easy' : 'text-lc-hard'}">${escapeHtml(outcome.status)}</span>
+              <span class="text-xs font-mono text-lc-muted">Runtime: ${outcome.runtimeMs || 0} ms</span>
+              <span class="text-xs font-mono text-lc-text">${passedCount} / ${results.length} Passed</span>
+            </div>
+            <div class="flex items-center gap-2">
+              ${hasFailedHidden ? `<button id="btn-toggle-hidden" class="px-2.5 py-1 rounded-md bg-lc-bg hover:bg-lc-panelHover border border-lc-border text-[11px] font-medium text-lc-accent transition">${state.revealFailedHidden ? '🙈 Mask Failed Hidden' : '👁 Reveal Failed Hidden Case'}</button>` : ''}
+              ${isSubmit ? '<button id="btn-result-git" class="px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 transition">View in Git Repo</button>' : ''}
+            </div>
+          </div>
+          <div class="space-y-2">
+            ${results.map(r => {
+              const isHidden = r.category === 'hidden';
+              const masked = isHidden && (r.passed || !state.revealFailedHidden);
+              const badgeText = !r.hasExpected && !r.error ? 'RAN' : (r.passed ? 'PASSED' : (r.error ? 'ERROR' : 'FAILED'));
+              const badgeClass = !r.hasExpected && !r.error ? 'bg-sky-500/15 text-sky-400' : (r.passed ? 'bg-lc-easy/15 text-lc-easy' : 'bg-lc-hard/15 text-lc-hard');
+
+              if (masked) {
+                return `
+                  <div class="bg-lc-bg border ${r.passed ? 'border-lc-border' : 'border-lc-hard/40'} rounded-xl px-3.5 py-2 flex items-center justify-between">
+                    <span class="text-xs font-mono text-lc-muted">🔒 <strong class="text-lc-text">${escapeHtml(r.label)}</strong> (Hidden Test Case &bull; ${r.runtimeMs || 0} ms)</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${badgeText}</span>
+                  </div>
+                `;
+              }
+              return `
+                <div class="bg-lc-bg border ${r.passed ? 'border-lc-border' : 'border-lc-hard/40'} rounded-xl p-3 space-y-1.5 text-xs font-mono">
+                  <div class="flex items-center justify-between">
+                    <span class="font-sans font-semibold ${r.category === 'custom' ? 'text-lc-accent' : 'text-white'}">${escapeHtml(r.label)} <span class="text-[10px] font-mono text-lc-muted font-normal">(${r.runtimeMs || 0} ms)</span></span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${badgeText}</span>
+                  </div>
+                  <div class="whitespace-pre-wrap"><span class="text-lc-muted">Input:</span> ${escapeHtml((r.inputs || []).join(', '))}</div>
+                  ${r.error
+                    ? `<pre class="p-2 rounded bg-lc-hard/10 border border-lc-hard/30 text-red-200 whitespace-pre-wrap">${escapeHtml(r.error)}</pre>`
+                    : `<div class="whitespace-pre-wrap"><span class="text-lc-muted">Output:</span> <span class="${r.passed ? 'text-lc-easy' : 'text-lc-hard'}">${escapeHtml(r.actual)}</span></div>`
+                  }
+                  ${r.hasExpected ? `<div class="whitespace-pre-wrap"><span class="text-lc-muted">Expected:</span> <span class="text-lc-easy">${escapeHtml(r.expected)}</span></div>` : ''}
+                  ${r.stdout ? `<div class="p-2 rounded bg-[#141414] border border-lc-border text-lc-muted whitespace-pre-wrap"><span class="text-[10px] block uppercase text-lc-muted/70">stdout</span>${escapeHtml(r.stdout)}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      const toggleBtn = document.getElementById('btn-toggle-hidden');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          state.revealFailedHidden = !state.revealFailedHidden;
+          if (state.lastOutcome) renderTestResults(state.lastOutcome.p, state.lastOutcome.outcome, state.lastOutcome.isSubmit);
+        });
+      }
+      const gitBtn = document.getElementById('btn-result-git');
+      if (gitBtn) gitBtn.addEventListener('click', () => openGitModal('commits'));
+    }
+
+    // =========================================================================
+    // 12. AI COACH (Python 3 Context-Aware)
+    // =========================================================================
+    function renderCoach(p) {
+      const box = document.getElementById('coach-messages');
+      const hist = state.coachHistory[p.id] || [];
+      if (!hist.length) {
+        box.innerHTML = `<div class="bg-lc-bg border border-lc-border rounded-xl p-3.5 text-xs text-lc-muted">✦ Hi! I'm your Python 3 AI Coach for <strong class="text-white">${escapeHtml(p.title)}</strong>. Ask for a hint, code review, complexity analysis, or debugging help!</div>`;
+        return;
+      }
+      box.innerHTML = hist.map(m => `
+        <div class="${m.role === 'user' ? 'ml-6 bg-lc-accent/15 border-lc-accent/30 text-white' : 'mr-4 bg-lc-bg border-lc-border text-lc-text'} border rounded-xl p-3 text-xs leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function askCoach(userText) {
+      const p = getCurrentProblem();
+      if (!state.coachHistory[p.id]) state.coachHistory[p.id] = [];
+      state.coachHistory[p.id].push({ role: 'user', text: userText });
+      state.coachHistory[p.id].push({ role: 'ai', text: 'Thinking...' });
+      renderCoach(p);
+
+      const code = document.getElementById('code-editor').value;
+      const sysPrompt = `You are an expert Python 3 LeetCode interview coach. Be concise, clear, and idiomatic to Python 3. Current problem: ${p.title} (${p.difficulty}). Constraints: ${(p.constraints || []).join('; ')}.`;
+      const query = `Problem: ${p.title}\nUser's current Python 3 code:\n${code}\n\nUser question: ${userText}`;
+
+      try {
+        const data = await callGeminiAPI({
+          contents: [{ parts: [{ text: query }] }],
+          systemInstruction: { parts: [{ text: sysPrompt }] }
+        });
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response received.';
+        state.coachHistory[p.id][state.coachHistory[p.id].length - 1].text = reply;
+      } catch (err) {
+        state.coachHistory[p.id][state.coachHistory[p.id].length - 1].text = `Could not reach AI Coach: ${err.message}`;
+      }
+      renderCoach(p);
+    }
+
+    // =========================================================================
+    // 13. PROBLEM LIST DRAWER
+    // =========================================================================
+    function renderDrawer() {
+      const all = getAllProblems();
+      const listEl = document.getElementById('drawer-list');
+      const subEl = document.getElementById('drawer-subtitle');
+      const clearBtn = document.getElementById('btn-clear-custom');
+      if (subEl) subEl.textContent = `${state.customProblems.length} Custom • ${BUILTIN_PROBLEMS.length} Built-in`;
+      if (clearBtn) clearBtn.classList.toggle('hidden', state.customProblems.length === 0);
+
+      const q = state.searchQuery.toLowerCase();
+      listEl.innerHTML = '';
+
+      all.forEach((p, idx) => {
+        if (state.sourceFilter === 'Custom' && !p.isCustom) return;
+        if (state.sourceFilter === 'Built-in' && p.isCustom) return;
+        if (q && !`${p.number} ${p.title} ${(p.tags || []).join(' ')}`.toLowerCase().includes(q)) return;
+
+        const isCurrent = idx === state.currentIdx;
+        const isSolved = state.solvedIds.includes(p.id);
+        const row = document.createElement('div');
+        row.className = `px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition ${isCurrent ? 'bg-lc-accent/10 border-l-2 border-lc-accent' : 'hover:bg-lc-panelHover'}`;
+        row.innerHTML = `
+          <div class="min-w-0 flex items-center gap-2">
+            <span class="w-4 text-xs ${isSolved ? 'text-lc-easy' : 'text-lc-muted/40'}">${isSolved ? '✓' : '○'}</span>
+            <div class="truncate">
+              <span class="text-xs font-medium text-white">${escapeHtml(p.number)}. ${escapeHtml(p.title)}</span>
+              ${p.isCustom ? '<span class="ml-1.5 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-lc-accent/15 text-lc-accent">CUSTOM</span>' : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[11px] font-semibold ${p.difficulty === 'Easy' ? 'text-lc-easy' : (p.difficulty === 'Hard' ? 'text-lc-hard' : 'text-lc-medium')}">${escapeHtml(p.difficulty)}</span>
+            ${p.isCustom ? '<button class="del-custom-btn text-lc-muted hover:text-lc-hard text-xs px-1" title="Delete custom problem">✕</button>' : ''}
+          </div>
+        `;
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.del-custom-btn')) {
+            e.stopPropagation();
+            state.customProblems = state.customProblems.filter(cp => cp.id !== p.id);
+            if (state.currentIdx >= getAllProblems().length) state.currentIdx = 0;
+            saveState();
+            renderAll();
+            showToast(`Deleted "${p.title}"`, 'info');
+            return;
+          }
+          state.currentIdx = idx;
+          state.activeTestcaseTab = { type: 'sample', index: 0 };
+          closeDrawer();
+          switchConsoleTab('testcase');
+          document.getElementById('console-status-pill').classList.add('hidden');
+          renderAll();
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    function openDrawer() {
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('problem-drawer').classList.remove('-translate-x-full');
+    }
+    function closeDrawer() {
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+      document.getElementById('problem-drawer').classList.add('-translate-x-full');
+    }
+
+    // =========================================================================
+    // 14. CUSTOM README.TXT IMPORTER (Function + Stdin, Sample + Hidden)
+    // =========================================================================
+    const SAMPLE_README = `# Problem 1: Reverse Vowels of a String
+Difficulty: Easy
+Mode: function
+Tags: String, Two Pointers
+
+Given a string s, reverse only all the vowels in the string and return it.
+Vowels are 'a', 'e', 'i', 'o', and 'u' in both lower and upper cases.
+
+Sample Test Cases:
+Example 1:
+Input: s = "hello"
+Output: "holle"
+
+Example 2:
+Input: s = "leetcode"
+Output: "leotcede"
+
+Hidden Test Cases:
+Hidden Case 1:
+Input: s = "aA"
+Output: "Aa"
+
+Hidden Case 2:
+Input: s = "IceCreAm"
+Output: "AceCreIm"
+
+Constraints:
+- 1 <= len(s) <= 3 * 10^5
+
+---
+
+# Problem 2: Sum of N Integers (Stdin/Stdout)
+Difficulty: Easy
+Mode: stdin
+Tags: Math, Competitive Programming
+
+Read an integer n on the first line, followed by n space-separated integers on the second line. Print their sum.
+
+Sample Test Cases:
+Example 1:
+Input:
+3
+10 20 30
+Output:
+60
+
+Hidden Test Cases:
+Hidden Case 1:
+Input:
+4
+-5 15 0 25
+Output:
+35
+
+Constraints:
+- 1 <= n <= 10^5`;
+
+    let pendingImportedProblems = [];
+
+    function stripHiddenSection(text) {
+      return String(text || '').replace(/(?:^|\n)(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?[\s\S]*?(?=\n(?:Constraints\s*:|---+|#+\s*Problem)|$)/gi, '\n[Hidden Test Cases Masked]\n').trim();
+    }
+
+    function parseParamValuePairs(inputStr) {
+      const values = [];
+      const names = [];
+      const regex = /([A-Za-z_]\w*)\s*=\s*([^=]+?)(?=,\s*[A-Za-z_]\w*\s*=|$)/g;
+      let m;
+      while ((m = regex.exec(inputStr)) !== null) {
+        names.push(m[1].trim());
+        values.push(m[2].trim());
+      }
+      if (values.length > 0) return { names, values };
+      return { names: ['input'], values: [inputStr.trim()] };
+    }
+
+    function parseReadmeLocally(rawText) {
+      const blocks = rawText
+        .split(/\n---+\n|(?=^#{1,2}\s+)|(?=^(?:Problem|Question)\s+\d+\s*[:.-])/im)
+        .map(b => b.trim())
+        .filter(b => b.length > 15);
+      const chunks = blocks.length ? blocks : [rawText.trim()];
+
+      const extractPairs = (seg, isStdin) => {
+        const out = [];
+        if (isStdin) {
+          const re = /Input\s*:\s*\n([\s\S]*?)\nOutput\s*:\s*\n([\s\S]*?)(?=\n(?:Example|Hidden|Constraints|$)|$)/gi;
+          let m;
+          while ((m = re.exec(seg)) !== null) {
+            out.push({ input: m[1].trim(), output: m[2].trim(), explanation: '' });
+          }
+        }
+        if (!out.length) {
+          const re = /Input\s*:\s*(.+)\n\s*Output\s*:\s*(.+)/gi;
+          let m;
+          while ((m = re.exec(seg)) !== null) {
+            out.push({ input: m[1].trim(), output: m[2].trim(), explanation: '' });
+          }
+        }
+        return out;
+      };
+
+      return chunks.map((block, idx) => {
+        const firstLine = (block.split('\n')[0] || '').replace(/^#+\s*/, '').replace(/^(?:Problem|Question)\s*\d*\s*[:.-]\s*/i, '').trim();
+        const title = firstLine || `Custom Problem ${idx + 1}`;
+        const diffM = block.match(/Difficulty\s*:\s*(Easy|Medium|Hard)/i);
+        const difficulty = diffM ? diffM[1][0].toUpperCase() + diffM[1].slice(1).toLowerCase() : 'Medium';
+        const modeM = block.match(/Mode\s*:\s*(stdin|function)/i);
+        const isStdin = (modeM && modeM[1].toLowerCase() === 'stdin') || /stdin\/stdout/i.test(title);
+        const tagsM = block.match(/Tags\s*:\s*(.+)/i);
+        const tags = tagsM ? tagsM[1].split(',').map(t => t.trim()).filter(Boolean) : ['Custom'];
+
+        const hiddenRe = /(?:^|\n)(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?([\s\S]*?)(?=\nConstraints\s*:|$)/i;
+        const hiddenM = block.match(hiddenRe);
+        const hiddenText = hiddenM ? hiddenM[1] : '';
+        const publicBlock = hiddenM ? block.replace(hiddenRe, '\n') : block;
+
+        const examples = extractPairs(publicBlock, isStdin);
+        const hiddenPairs = extractPairs(hiddenText, isStdin);
+
+        const constraints = [];
+        const cM = publicBlock.match(/Constraints\s*:([\s\S]*)$/i);
+        if (cM) {
+          cM[1].split('\n').forEach(l => {
+            const c = l.replace(/^[-*•]\s*/, '').trim();
+            if (c) constraints.push(c);
+          });
+        }
+
+        const descProse = publicBlock
+          .replace(/^.+\n/, '')
+          .replace(/Difficulty\s*:\s*.+\n?/i, '')
+          .replace(/Mode\s*:\s*.+\n?/i, '')
+          .replace(/Tags\s*:\s*.+\n?/i, '')
+          .replace(/(?:Sample\s+Test\s*Cases?|Examples?)\s*:[\s\S]*/i, '')
+          .replace(/Constraints\s*:[\s\S]*/i, '')
+          .trim();
+
+        let paramNames = isStdin ? ['stdin'] : ['input'];
+        const sampleCases = examples.map((ex, i) => {
+          if (isStdin) return { inputs: [ex.input], expected: ex.output };
+          const parsed = parseParamValuePairs(ex.input);
+          if (i === 0) paramNames = parsed.names;
+          return { inputs: parsed.values, expected: ex.output };
+        });
+
+        const hiddenCases = hiddenPairs.map(hp => {
+          if (isStdin) return { inputs: [hp.input], expected: hp.output };
+          const parsed = parseParamValuePairs(hp.input);
+          return { inputs: parsed.values, expected: hp.output };
+        });
+
+        const starterCode = isStdin
+          ? 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    # Write your Python 3 stdin/stdout solution here\n    pass\n\nif __name__ == "__main__":\n    main()\n'
+          : `class Solution:\n    def solve(self, ${paramNames.join(', ')}):\n        # Write your Python 3 solution here\n        pass\n`;
+
+        return {
+          id: `custom-${Date.now()}-${idx}`,
+          number: `C${idx + 1}`,
+          title,
+          difficulty,
+          mode: isStdin ? 'stdin' : 'function',
+          isCustom: true,
+          rawSource: stripHiddenSection(block),
+          tags,
+          funcName: 'solve',
+          paramNames,
+          orderInsensitive: false,
+          description: `<p>${escapeHtml(descProse || title).replace(/\n/g, '<br>')}</p>`,
+          examples,
+          constraints,
+          hints: ['Trace through the sample test cases carefully.', 'Ask AI Coach for Python 3 hints or complexity analysis.'],
+          editorial: { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: 'Depends', spaceComplexity: 'Depends' },
+          starterCode,
+          sampleCases: sampleCases.length ? sampleCases : [{ inputs: [''], expected: '' }],
+          hiddenCases
+        };
+      });
+    }
+
+    async function parseReadmeWithAI(rawText) {
+      const prompt = `Extract all Python 3 coding problems from this readme.txt into a JSON array.
+Separate Sample Test Cases from Hidden Test Cases. Do NOT include hidden test cases in description.
+Set mode to "stdin" if it reads from stdin/prints to stdout, otherwise "function".
+For sampleCases and hiddenCases, inputs is an array of stringified Python literal arguments (or [rawStdin] for stdin mode), and expected is a string.
+
+CONTENT:
+${rawText.slice(0, 14000)}`;
+
+      const data = await callGeminiAPI({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                difficulty: { type: 'STRING' },
+                mode: { type: 'STRING' },
+                tags: { type: 'ARRAY', items: { type: 'STRING' } },
+                funcName: { type: 'STRING' },
+                paramNames: { type: 'ARRAY', items: { type: 'STRING' } },
+                description: { type: 'STRING' },
+                constraints: { type: 'ARRAY', items: { type: 'STRING' } },
+                sampleCases: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: { inputs: { type: 'ARRAY', items: { type: 'STRING' } }, expected: { type: 'STRING' } },
+                    required: ['inputs', 'expected']
+                  }
+                },
+                hiddenCases: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: { inputs: { type: 'ARRAY', items: { type: 'STRING' } }, expected: { type: 'STRING' } },
+                    required: ['inputs', 'expected']
+                  }
+                }
+              },
+              required: ['title', 'description']
+            }
+          }
+        }
+      });
+
+      const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!txt) throw new Error('Empty AI parse response');
+      const arr = JSON.parse(txt);
+      return arr.map((item, idx) => {
+        const isStdin = item.mode === 'stdin';
+        const pNames = isStdin ? ['stdin'] : ((item.paramNames && item.paramNames.length) ? item.paramNames : ['input']);
+        const fn = item.funcName || 'solve';
+        const sCases = (item.sampleCases && item.sampleCases.length) ? item.sampleCases : [{ inputs: [''], expected: '' }];
+        const hCases = item.hiddenCases || [];
+        return {
+          id: `custom-${Date.now()}-${idx}`,
+          number: `C${idx + 1}`,
+          title: item.title,
+          difficulty: ['Easy', 'Medium', 'Hard'].includes(item.difficulty) ? item.difficulty : 'Medium',
+          mode: isStdin ? 'stdin' : 'function',
+          isCustom: true,
+          rawSource: stripHiddenSection(rawText),
+          tags: (item.tags && item.tags.length) ? item.tags : ['Custom'],
+          funcName: fn,
+          paramNames: pNames,
+          orderInsensitive: false,
+          description: `<p>${escapeHtml(item.description).replace(/\n/g, '<br>')}</p>`,
+          examples: sCases.map(c => ({ input: isStdin ? c.inputs[0] : c.inputs.map((v, i) => `${pNames[i] || 'arg'} = ${v}`).join(', '), output: c.expected, explanation: '' })),
+          constraints: item.constraints || [],
+          hints: ['Trace through the sample cases.', 'Ask AI Coach for Python 3 hints.'],
+          editorial: { approach: 'Ask AI Coach for an optimal Python 3 approach.', timeComplexity: 'Depends', spaceComplexity: 'Depends' },
+          starterCode: isStdin
+            ? 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    pass\n\nif __name__ == "__main__":\n    main()\n'
+            : `class Solution:\n    def ${fn}(self, ${pNames.join(', ')}):\n        # Write your Python 3 solution here\n        pass\n`,
+          sampleCases: sCases,
+          hiddenCases: hCases
+        };
+      });
+    }
+
+    function showImportPreview(problems) {
+      pendingImportedProblems = problems;
+      document.getElementById('import-preview').classList.remove('hidden');
+      document.getElementById('import-footer').classList.remove('hidden');
+      document.getElementById('import-preview-summary').textContent = `Parsed ${problems.length} Python 3 problem(s):`;
+      document.getElementById('import-preview-list').innerHTML = problems.map(p => `
+        <div class="bg-lc-bg border border-lc-border rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+          <span class="font-semibold text-white">${escapeHtml(p.title)} <span class="text-[10px] font-mono text-sky-400">(${p.mode})</span></span>
+          <span class="font-mono text-[11px] text-lc-muted">${p.sampleCases.length} Sample &bull; ${p.hiddenCases.length} Hidden</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 15. GIT REPOSITORY ENGINE (solutions/<slug>.py, README.md, Diff, ZIP, GitHub)
+    // =========================================================================
+    let selectedGitFile = 'README.md';
+    let selectedCommitSha = null;
+
+    function shortSha(seed) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < seed.length; i++) {
+        h ^= seed.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return ((h >>> 0).toString(16).padStart(7, '0') + Math.random().toString(16).slice(2, 5)).slice(0, 7);
+    }
+
+    function generateRepoReadme() {
+      const latest = {};
+      state.gitRepo.commits.forEach(c => { if (!latest[c.problemId]) latest[c.problemId] = c; });
+      const rows = Object.values(latest).map(c =>
+        `| ${c.problemNumber}. ${c.problemTitle} | ${c.difficulty} | Python 3 | ${c.status} | ${c.runtime} ms | [${c.slug}.py](${c.solPath}) |`
+      );
+      return `# ${state.gitRepo.config.repoName}\n\nPython 3 LeetCode submissions repository generated by **PyCodeLab**.\n\n| Problem | Difficulty | Language | Verdict | Runtime | Solution |\n| :--- | :---: | :---: | :---: | :---: | :---: |\n${rows.length ? rows.join('\n') : '| _No submissions committed yet_ | - | - | - | - | - |'}\n`;
+    }
+
+    function ensureBaseGitFiles() {
+      if (!state.gitRepo.files['.gitignore']) {
+        state.gitRepo.files['.gitignore'] = '__pycache__/\n*.py[cod]\n.venv/\n.DS_Store\n';
+      }
+      if (!state.gitRepo.files['README.md']) {
+        state.gitRepo.files['README.md'] = generateRepoReadme();
+      }
+    }
+
+    function createGitCommit(problem, sub) {
+      const slug = slugify(problem.title);
+      const solPath = `solutions/${slug}.py`;
+      const isoDate = new Date().toISOString();
+      const sha = shortSha(`${isoDate}-${slug}-${sub.code.length}`);
+      const message = `${sub.status === 'Accepted' ? 'feat' : 'wip'}(${slug}): ${sub.status} (${sub.runtime}ms) [Python 3]`;
+
+      state.gitRepo.commits.unshift({
+        sha, isoDate, message,
+        status: sub.status, runtime: sub.runtime,
+        problemId: problem.id, problemNumber: problem.number, problemTitle: problem.title,
+        difficulty: problem.difficulty, slug, solPath, code: sub.code
+      });
+
+      state.gitRepo.files[solPath] = sub.code;
+      state.gitRepo.files['README.md'] = generateRepoReadme();
+      ensureBaseGitFiles();
+
+      const navGit = document.getElementById('nav-git-count');
+      if (navGit) navGit.textContent = String(state.gitRepo.commits.length);
+    }
+
+    function openGitModal(tab = 'files') {
+      document.getElementById('git-backdrop').classList.remove('hidden');
+      document.getElementById('git-modal').classList.remove('hidden');
+      renderGitModal();
+      switchGitTab(tab);
+    }
+
+    function closeGitModal() {
+      document.getElementById('git-backdrop').classList.add('hidden');
+      document.getElementById('git-modal').classList.add('hidden');
+    }
+
+    function switchGitTab(tab) {
+      document.querySelectorAll('.git-tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`git-tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.git-tab-btn').forEach(btn => {
+        const active = btn.dataset.gitTab === tab;
+        btn.className = active
+          ? 'git-tab-btn px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-emerald-400 text-white bg-lc-panel shrink-0'
+          : 'git-tab-btn px-3.5 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0';
+      });
+    }
+
+    function renderGitModal() {
+      document.getElementById('git-commit-badge').textContent = String(state.gitRepo.commits.length);
+      document.getElementById('gh-owner').value = state.gitRepo.config.ghOwner || '';
+      document.getElementById('gh-repo').value = state.gitRepo.config.ghRepo || '';
+      document.getElementById('gh-branch').value = state.gitRepo.config.branch || 'main';
+      document.getElementById('gh-pat').value = state.gitRepo.config.ghPat || '';
+
+      const paths = Object.keys(state.gitRepo.files).sort();
+      if (!state.gitRepo.files[selectedGitFile]) selectedGitFile = paths[0] || 'README.md';
+      const treeEl = document.getElementById('git-file-tree');
+      treeEl.innerHTML = '';
+      paths.forEach(fp => {
+        const btn = document.createElement('button');
+        const active = fp === selectedGitFile;
+        btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-mono truncate transition ${active ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'text-lc-muted hover:text-white hover:bg-lc-panelHover border border-transparent'}`;
+        btn.textContent = fp;
+        btn.addEventListener('click', () => { selectedGitFile = fp; renderGitModal(); });
+        treeEl.appendChild(btn);
+      });
+      document.getElementById('git-viewer-path').textContent = selectedGitFile;
+      document.getElementById('git-viewer-content').textContent = state.gitRepo.files[selectedGitFile] || '';
+
+      const listEl = document.getElementById('git-commit-list');
+      if (!state.gitRepo.commits.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-lc-muted">No commits yet. Submit an Accepted solution or click <strong>+ Commit Current Code</strong>.</div>';
+        document.getElementById('git-diff-header').textContent = 'No commits to inspect';
+        document.getElementById('git-diff-body').innerHTML = '';
+        return;
+      }
+      if (!selectedCommitSha || !state.gitRepo.commits.some(c => c.sha === selectedCommitSha)) {
+        selectedCommitSha = state.gitRepo.commits[0].sha;
+      }
+      listEl.innerHTML = '';
+      state.gitRepo.commits.forEach(c => {
+        const active = c.sha === selectedCommitSha;
+        const item = document.createElement('div');
+        item.className = `p-3 cursor-pointer transition space-y-1 ${active ? 'bg-emerald-500/10 border-l-2 border-emerald-400' : 'hover:bg-lc-panelHover'}`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-lc-bg border border-lc-border text-lc-accent">${escapeHtml(c.sha)}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${c.status === 'Accepted' ? 'bg-lc-easy/15 text-lc-easy' : 'bg-lc-hard/15 text-lc-hard'}">${escapeHtml(c.status)}</span>
+          </div>
+          <div class="text-xs font-medium text-white truncate">${escapeHtml(c.message)}</div>
+          <div class="text-[10px] text-lc-muted">${new Date(c.isoDate).toLocaleString()}</div>
+        `;
+        item.addEventListener('click', () => { selectedCommitSha = c.sha; renderGitModal(); });
+        listEl.appendChild(item);
+      });
+
+      renderCommitDiff(selectedCommitSha);
+    }
+
+    function renderCommitDiff(sha) {
+      const idx = state.gitRepo.commits.findIndex(c => c.sha === sha);
+      if (idx === -1) return;
+      const cur = state.gitRepo.commits[idx];
+      const prev = state.gitRepo.commits.slice(idx + 1).find(c => c.problemId === cur.problemId);
+      const oldLines = prev ? prev.code.split('\n') : [];
+      const newLines = (cur.code || '').split('\n');
+
+      document.getElementById('git-diff-header').innerHTML = `<span class="font-mono text-white font-semibold">${escapeHtml(cur.solPath)}</span> <span class="text-lc-muted ml-2">(${escapeHtml(cur.sha)})</span>`;
+      const maxLen = Math.max(oldLines.length, newLines.length);
+      let html = '';
+      for (let i = 0; i < maxLen; i++) {
+        const a = oldLines[i];
+        const b = newLines[i];
+        if (a === b) html += `<div class="text-lc-muted px-2 whitespace-pre">  ${escapeHtml(b)}</div>`;
+        else {
+          if (a !== undefined) html += `<div class="bg-red-500/15 text-red-300 px-2 whitespace-pre">- ${escapeHtml(a)}</div>`;
+          if (b !== undefined) html += `<div class="bg-emerald-500/15 text-emerald-300 px-2 whitespace-pre">+ ${escapeHtml(b)}</div>`;
+        }
+      }
+      document.getElementById('git-diff-body').innerHTML = html || '<div class="text-lc-muted">No diff</div>';
+    }
+
+    function buildZipBlob(filesMap) {
+      const enc = new TextEncoder();
+      const crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c >>> 0;
+      }
+      const crc32 = (bytes) => {
+        let c = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      };
+
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      const entries = Object.entries(filesMap);
+
+      for (const [name, content] of entries) {
+        const nameB = enc.encode(name);
+        const dataB = enc.encode(content);
+        const crc = crc32(dataB);
+
+        const lh = new ArrayBuffer(30 + nameB.length);
+        const lv = new DataView(lh);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataB.length, true);
+        lv.setUint32(22, dataB.length, true);
+        lv.setUint16(26, nameB.length, true);
+        new Uint8Array(lh, 30).set(nameB);
+        locals.push(new Uint8Array(lh), dataB);
+
+        const ch = new ArrayBuffer(46 + nameB.length);
+        const cv = new DataView(ch);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataB.length, true);
+        cv.setUint32(24, dataB.length, true);
+        cv.setUint16(28, nameB.length, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(ch, 46).set(nameB);
+        centrals.push(new Uint8Array(ch));
+
+        offset += 30 + nameB.length + dataB.length;
+      }
+
+      const centralSize = centrals.reduce((s, b) => s + b.length, 0);
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...locals, ...centrals, new Uint8Array(eocd)], { type: 'application/zip' });
+    }
+
+    function downloadGitZip() {
+      const cfg = state.gitRepo.config;
+      const files = { ...state.gitRepo.files };
+      const chronological = [...state.gitRepo.commits].reverse();
+
+      const sh = ['#!/usr/bin/env bash', 'set -e', `git init -b "${cfg.branch}"`, `git config user.name "${cfg.authorName}"`, `git config user.email "${cfg.authorEmail}"`, 'git add .gitignore README.md', 'git commit -m "chore: initialize PyCodeLab repo" || true'];
+      const bat = ['@echo off', `git init -b "${cfg.branch}"`, `git config user.name "${cfg.authorName}"`, `git config user.email "${cfg.authorEmail}"`, 'git add .gitignore README.md', 'git commit -m "chore: initialize PyCodeLab repo"'];
+
+      chronological.forEach(c => {
+        const msg = c.message.replace(/"/g, '\\"');
+        sh.push('git add -A', `GIT_AUTHOR_DATE="${c.isoDate}" GIT_COMMITTER_DATE="${c.isoDate}" git commit --allow-empty -m "${msg}"`);
+        bat.push(`set GIT_AUTHOR_DATE=${c.isoDate}`, `set GIT_COMMITTER_DATE=${c.isoDate}`, 'git add -A', `git commit --allow-empty -m "${msg}"`);
+      });
+
+      files['init-git-repo.sh'] = sh.join('\n') + '\n';
+      files['init-git-repo.bat'] = bat.join('\r\n') + '\r\n';
+
+      const blob = buildZipBlob(files);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'python3-leetcode-repo.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded python3-leetcode-repo.zip', 'success');
+    }
+
+    async function pushToGitHub() {
+      const owner = document.getElementById('gh-owner').value.trim();
+      const repo = document.getElementById('gh-repo').value.trim();
+      const branch = document.getElementById('gh-branch').value.trim() || 'main';
+      const pat = document.getElementById('gh-pat').value.trim();
+      state.gitRepo.config.ghOwner = owner;
+      state.gitRepo.config.ghRepo = repo;
+      state.gitRepo.config.branch = branch;
+      state.gitRepo.config.ghPat = pat;
+      saveState();
+
+      const statusEl = document.getElementById('gh-push-status');
+      if (!owner || !repo || !pat) {
+        statusEl.className = 'rounded-xl p-4 text-xs border bg-lc-hard/10 border-lc-hard/30 text-lc-hard';
+        statusEl.textContent = 'Please enter GitHub Owner, Repo Name, and Personal Access Token.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      const p = getCurrentProblem();
+      const slug = slugify(p.title);
+      const solPath = `solutions/${slug}.py`;
+      const code = document.getElementById('code-editor').value;
+      const readme = state.gitRepo.files['README.md'] || generateRepoReadme();
+
+      const btn = document.getElementById('btn-github-push');
+      btn.disabled = true;
+      btn.textContent = 'Pushing...';
+      statusEl.className = 'rounded-xl p-4 text-xs border bg-lc-bg border-lc-border text-lc-muted';
+      statusEl.textContent = `Uploading ${solPath} and README.md to ${owner}/${repo}...`;
+      statusEl.classList.remove('hidden');
+
+      const upload = async (path, content, message) => {
+        const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+        const headers = { 'Authorization': `Bearer ${pat}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
+        let sha;
+        const check = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers });
+        if (check.ok) { const existing = await check.json(); sha = existing.sha; }
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ message, content: btoa(unescape(encodeURIComponent(content))), branch, sha })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        return data;
+      };
+
+      try {
+        const res = await upload(solPath, code, `feat(${slug}): push Python 3 solution from PyCodeLab`);
+        await upload('README.md', readme, 'docs: update PyCodeLab README.md');
+        const link = res?.commit?.html_url || `https://github.com/${owner}/${repo}`;
+        statusEl.className = 'rounded-xl p-4 text-xs border bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+        statusEl.innerHTML = `✓ Pushed <strong>${escapeHtml(solPath)}</strong> &amp; <strong>README.md</strong>! <a href="${escapeAttr(link)}" target="_blank" rel="noopener" class="underline ml-1">View on GitHub ↗</a>`;
+        showToast('Pushed Python 3 solution to GitHub!', 'success');
+      } catch (err) {
+        statusEl.className = 'rounded-xl p-4 text-xs border bg-lc-hard/10 border-lc-hard/30 text-lc-hard';
+        statusEl.textContent = `Push failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Push to GitHub';
+      }
+    }
+
+    // =========================================================================
+    // 16. TAB SWITCHERS & RESIZABLE SPLITTERS
+    // =========================================================================
+    function switchLeftTab(tab) {
+      document.querySelectorAll('.left-tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.left-tab-btn').forEach(btn => {
+        const active = btn.dataset.leftTab === tab;
+        btn.className = active
+          ? 'left-tab-btn px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-lc-accent text-white bg-lc-panel shrink-0 flex items-center gap-1'
+          : 'left-tab-btn px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white shrink-0 flex items-center gap-1';
+      });
+    }
+
+    function switchConsoleTab(tab) {
+      document.getElementById('console-testcase').classList.toggle('hidden', tab !== 'testcase');
+      document.getElementById('console-result').classList.toggle('hidden', tab !== 'result');
+      document.querySelectorAll('.console-tab-btn').forEach(btn => {
+        const active = btn.dataset.consoleTab === tab;
+        btn.className = active
+          ? 'console-tab-btn px-3 py-1.5 text-xs font-semibold rounded-t-lg border-b-2 border-lc-accent text-white bg-lc-panel flex items-center gap-1.5'
+          : 'console-tab-btn px-3 py-1.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-lc-muted hover:text-white flex items-center gap-1.5';
+      });
+    }
+
+    function initSplitters() {
+      const hSplit = document.getElementById('h-splitter');
+      const vSplit = document.getElementById('v-splitter');
+      const leftPane = document.getElementById('left-pane');
+      const workspace = document.getElementById('workspace');
+      const editorPane = document.getElementById('editor-pane');
+      const rightPane = document.getElementById('right-pane');
+
+      let draggingH = false;
+      let draggingV = false;
+
+      hSplit.addEventListener('mousedown', () => { draggingH = true; hSplit.classList.add('active'); document.body.style.cursor = 'col-resize'; });
+      vSplit.addEventListener('mousedown', () => { draggingV = true; vSplit.classList.add('active'); document.body.style.cursor = 'row-resize'; });
+
+      window.addEventListener('mousemove', (e) => {
+        if (draggingH) {
+          const rect = workspace.getBoundingClientRect();
+          const pct = Math.min(72, Math.max(22, ((e.clientX - rect.left) / rect.width) * 100));
+          leftPane.style.width = `${pct}%`;
+        }
+        if (draggingV) {
+          const rect = rightPane.getBoundingClientRect();
+          const pct = Math.min(80, Math.max(25, ((e.clientY - rect.top) / rect.height) * 100));
+          editorPane.style.height = `${pct}%`;
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (draggingH || draggingV) {
+          draggingH = false; draggingV = false;
+          hSplit.classList.remove('active'); vSplit.classList.remove('active');
+          document.body.style.cursor = '';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 17. BOOTSTRAP & EVENT LISTENERS (DOMContentLoaded)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initSplitters();
+      initPyodideAsync();
+
+      // Navbar buttons
+      document.getElementById('btn-open-drawer').addEventListener('click', openDrawer);
+      document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+      document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+
+      document.getElementById('btn-prev-problem').addEventListener('click', () => {
+        const total = getAllProblems().length;
+        state.currentIdx = (state.currentIdx - 1 + total) % total;
+        state.activeTestcaseTab = { type: 'sample', index: 0 };
+        renderAll();
+      });
+      document.getElementById('btn-next-problem').addEventListener('click', () => {
+        const total = getAllProblems().length;
+        state.currentIdx = (state.currentIdx + 1) % total;
+        state.activeTestcaseTab = { type: 'sample', index: 0 };
+        renderAll();
+      });
+
+      document.getElementById('btn-run').addEventListener('click', () => runOrSubmit(false));
+      document.getElementById('btn-submit').addEventListener('click', () => runOrSubmit(true));
+
+      document.getElementById('nav-autocommit-toggle').addEventListener('change', (e) => {
+        state.gitRepo.autoCommit = e.target.checked;
+        saveState();
+        showToast(`Auto-commit on Accepted Submit ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
+      });
+
+      // Left & Console Tabs
+      document.querySelectorAll('.left-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchLeftTab(btn.dataset.leftTab));
+      });
+      document.querySelectorAll('.console-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchConsoleTab(btn.dataset.consoleTab));
+      });
+
+      // Python 3 Code Editor (Tab = 4 spaces, Shift+Tab unindent, Enter auto-indent after ':', Ctrl+Enter Run)
+      const editor = document.getElementById('code-editor');
+      editor.addEventListener('input', () => {
+        const p = getCurrentProblem();
+        state.codeByProblem[p.id] = editor.value;
+        updateLineNumbers();
+        saveState();
+      });
+      editor.addEventListener('scroll', () => {
+        document.getElementById('line-numbers').scrollTop = editor.scrollTop;
+      });
+      editor.addEventListener('keydown', (e) => {
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        const val = editor.value;
+
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          runOrSubmit(false);
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+            const removeCount = val.slice(lineStart, lineStart + 4) === '    ' ? 4 : (val.slice(lineStart, lineStart + 2) === '  ' ? 2 : 0);
+            if (removeCount > 0) {
+              editor.value = val.slice(0, lineStart) + val.slice(lineStart + removeCount);
+              editor.selectionStart = Math.max(lineStart, start - removeCount);
+              editor.selectionEnd = Math.max(lineStart, end - removeCount);
+            }
+          } else {
+            editor.value = val.slice(0, start) + '    ' + val.slice(end);
+            editor.selectionStart = editor.selectionEnd = start + 4;
+          }
+          editor.dispatchEvent(new Event('input'));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+          const currentLine = val.slice(lineStart, start);
+          const indentMatch = currentLine.match(/^(\s*)/);
+          let indent = indentMatch ? indentMatch[1] : '';
+          if (currentLine.trimEnd().endsWith(':')) indent += '    ';
+          editor.value = val.slice(0, start) + '\n' + indent + val.slice(end);
+          editor.selectionStart = editor.selectionEnd = start + 1 + indent.length;
+          editor.dispatchEvent(new Event('input'));
+        } else if (['(', '{', '[', '"', "'"].includes(e.key) && start === end) {
+          const pairs = { '(': ')', '{': '}', '[': ']', '"': '"', "'": "'" };
+          e.preventDefault();
+          editor.value = val.slice(0, start) + e.key + pairs[e.key] + val.slice(end);
+          editor.selectionStart = editor.selectionEnd = start + 1;
+          editor.dispatchEvent(new Event('input'));
+        }
+      });
+
+      document.getElementById('btn-font-dec').addEventListener('click', () => {
+        state.fontSize = Math.max(11, state.fontSize - 1);
+        applyEditorFontSize();
+        saveState();
+      });
+      document.getElementById('btn-font-inc').addEventListener('click', () => {
+        state.fontSize = Math.min(20, state.fontSize + 1);
+        applyEditorFontSize();
+        saveState();
+      });
+      document.getElementById('btn-reset-code').addEventListener('click', () => {
+        const p = getCurrentProblem();
+        delete state.codeByProblem[p.id];
+        saveState();
+        loadEditorForProblem(p);
+        showToast('Reset to Python 3 starter code', 'info');
+      });
+
+      // AI Coach
+      document.querySelectorAll('.coach-chip').forEach(btn => {
+        btn.addEventListener('click', () => askCoach(btn.dataset.coachPrompt));
+      });
+      document.getElementById('coach-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('coach-input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        inp.value = '';
+        askCoach(txt);
+      });
+
+      // Drawer filters
+      document.getElementById('drawer-search').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderDrawer();
+      });
+      document.querySelectorAll('.source-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sourceFilter = btn.dataset.sourceFilter;
+          document.querySelectorAll('.source-filter-btn').forEach(b => {
+            const active = b.dataset.sourceFilter === state.sourceFilter;
+            b.className = active
+              ? 'source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-lc-accent text-black'
+              : 'source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-lc-bg text-lc-muted hover:text-white';
+          });
+          renderDrawer();
+        });
+      });
+      document.getElementById('btn-clear-custom').addEventListener('click', () => {
+        state.customProblems = [];
+        state.currentIdx = 0;
+        saveState();
+        renderAll();
+        showToast('Cleared all custom problems', 'info');
+      });
+
+      // Import Modal
+      const openImport = () => {
+        document.getElementById('import-backdrop').classList.remove('hidden');
+        document.getElementById('import-modal').classList.remove('hidden');
+      };
+      const closeImport = () => {
+        document.getElementById('import-backdrop').classList.add('hidden');
+        document.getElementById('import-modal').classList.add('hidden');
+      };
+      document.getElementById('btn-open-import').addEventListener('click', openImport);
+      document.getElementById('btn-close-import').addEventListener('click', closeImport);
+      document.getElementById('import-backdrop').addEventListener('click', closeImport);
+
+      const dropzone = document.getElementById('import-dropzone');
+      const fileInput = document.getElementById('import-file-input');
+      const readFile = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('import-textarea').value = String(reader.result || '');
+          showToast(`Loaded ${file.name}`, 'success');
+        };
+        reader.readAsText(file);
+      };
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => readFile(e.target.files[0]));
+      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-lc-accent'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-lc-accent'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-lc-accent');
+        readFile(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById('btn-load-sample-readme').addEventListener('click', () => {
+        document.getElementById('import-textarea').value = SAMPLE_README;
+        showToast('Loaded sample readme.txt (Function + Stdin)', 'info');
+      });
+      document.getElementById('btn-download-sample-readme').addEventListener('click', () => {
+        const blob = new Blob([SAMPLE_README], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'sample_readme.txt';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-parse-local').addEventListener('click', () => {
+        const txt = document.getElementById('import-textarea').value.trim();
+        if (!txt) { showToast('Paste or load readme.txt first', 'error'); return; }
+        showImportPreview(parseReadmeLocally(txt));
+      });
+
+      document.getElementById('btn-parse-ai').addEventListener('click', async () => {
+        const txt = document.getElementById('import-textarea').value.trim();
+        if (!txt) { showToast('Paste or load readme.txt first', 'error'); return; }
+        const btn = document.getElementById('btn-parse-ai');
+        btn.disabled = true; btn.textContent = 'Parsing...';
+        try {
+          const parsed = await parseReadmeWithAI(txt);
+          showImportPreview(parsed);
+          showToast('AI Smart Parse succeeded!', 'success');
+        } catch (err) {
+          showImportPreview(parseReadmeLocally(txt));
+          showToast('AI unavailable — used Fast Local Parser fallback', 'info');
+        } finally {
+          btn.disabled = false; btn.textContent = '✦ AI Smart Parse';
+        }
+      });
+
+      const commitImported = (replace) => {
+        if (!pendingImportedProblems.length) return;
+        state.customProblems = replace ? [...pendingImportedProblems] : [...pendingImportedProblems, ...state.customProblems];
+        state.currentIdx = 0;
+        state.activeTestcaseTab = { type: 'sample', index: 0 };
+        saveState();
+        closeImport();
+        renderAll();
+        showToast(`Imported ${pendingImportedProblems.length} Python 3 problem(s)!`, 'success');
+      };
+      document.getElementById('btn-import-add').addEventListener('click', () => commitImported(false));
+      document.getElementById('btn-import-replace').addEventListener('click', () => commitImported(true));
+
+      // Git Modal
+      document.getElementById('btn-open-git').addEventListener('click', () => openGitModal('files'));
+      document.getElementById('btn-close-git').addEventListener('click', closeGitModal);
+      document.getElementById('git-backdrop').addEventListener('click', closeGitModal);
+      document.querySelectorAll('.git-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchGitTab(btn.dataset.gitTab));
+      });
+      document.getElementById('btn-manual-commit').addEventListener('click', () => {
+        const p = getCurrentProblem();
+        const code = document.getElementById('code-editor').value;
+        const lastSub = (state.submissions[p.id] && state.submissions[p.id][0]) || null;
+        createGitCommit(p, {
+          status: lastSub ? lastSub.status : 'Manual Snapshot',
+          runtime: lastSub ? lastSub.runtime : 0,
+          code
+        });
+        saveState();
+        renderGitModal();
+        showToast(`Committed solutions/${slugify(p.title)}.py`, 'success');
+      });
+      document.getElementById('btn-copy-git-file').addEventListener('click', () => {
+        copyText(state.gitRepo.files[selectedGitFile] || '', `Copied ${selectedGitFile}`);
+      });
+      document.getElementById('btn-download-zip').addEventListener('click', downloadGitZip);
+      document.getElementById('btn-copy-setup-cmds').addEventListener('click', () => {
+        copyText(document.getElementById('git-setup-cmds').textContent, 'Copied setup commands');
+      });
+      document.getElementById('btn-github-push').addEventListener('click', pushToGitHub);
+
+      // Initial render
+      renderAll();
+    });
+  </script>
+</body>
+</html>
