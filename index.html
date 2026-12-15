@@ -1832,119 +1832,265 @@ Constraints:
 
     function stripHiddenSection(text) {
       return String(text || '')
-        .replace(/(?:^|\n)(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?[\s\S]*?(?=\n(?:Constraints\s*:|---+|#+\s*Problem)|$)/gi, '\n[Hidden Test Cases Masked]\n')
+        .replace(/(?:^|\n)(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?[\s\S]*?(?=\n(?:Constraints\s*:|\d+\.\s*CONSTRAINTS\b|---+|#+\s*Problem)|$)/gi, '\n[Hidden Test Cases Masked]\n')
+        .replace(/(?:^|\n)(?:\d+\.\s*)?EVALUATION\s+TEST\s*CASES?(?:\s*\([^)]*\))?(?:\s*\n-+)?[\s\S]*?(?=\n(?:\d+\.\s*CONSTRAINTS\b|={6,}|---+$)|$)/gi, '\n[Hidden / Evaluation Test Cases Masked]\n')
         .trim();
     }
 
     function parseParamValuePairs(inputStr) {
-      const values = [];
+      const flat = String(inputStr || '').replace(/\r?\n/g, ' ').trim();
+      if (!flat) return { names: ['input'], values: [''] };
+
       const names = [];
-      const regex = /([A-Za-z_]\w*)\s*=\s*([^=]+?)(?=,\s*[A-Za-z_]\w*\s*=|$)/g;
-      let m;
-      while ((m = regex.exec(inputStr)) !== null) {
-        names.push(m[1].trim());
-        values.push(m[2].trim());
+      const values = [];
+      let i = 0;
+      const n = flat.length;
+
+      const skipSep = () => {
+        while (i < n && /[\s,]/.test(flat[i])) i++;
+      };
+
+      while (i < n) {
+        skipSep();
+        if (i >= n) break;
+        const m = flat.slice(i).match(/^([A-Za-z_]\w*)\s*=\s*/);
+        if (!m) {
+          if (names.length === 0) return { names: ['input'], values: [flat] };
+          break;
+        }
+        const name = m[1];
+        i += m[0].length;
+        const valStart = i;
+        let depth = 0;
+        let quote = null;
+
+        while (i < n) {
+          const ch = flat[i];
+          if (quote) {
+            if (ch === '\\') { i += 2; continue; }
+            if (ch === quote) quote = null;
+            i++;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            quote = ch;
+            i++;
+            continue;
+          }
+          if (ch === '[' || ch === '(' || ch === '{') {
+            depth++;
+            i++;
+            continue;
+          }
+          if (ch === ']' || ch === ')' || ch === '}') {
+            if (depth > 0) depth--;
+            i++;
+            continue;
+          }
+          if (depth === 0) {
+            if (ch === ',') {
+              const afterComma = flat.slice(i + 1);
+              if (/^\s*[A-Za-z_]\w*\s*=/.test(afterComma) || /^\s*$/.test(afterComma)) {
+                break;
+              }
+            } else if (/\s/.test(ch)) {
+              const afterSpace = flat.slice(i);
+              if (/^\s+[A-Za-z_]\w*\s*=/.test(afterSpace)) {
+                break;
+              }
+            }
+          }
+          i++;
+        }
+
+        const val = flat.slice(valStart, i).trim().replace(/,$/, '').trim();
+        names.push(name);
+        values.push(val);
       }
+
       if (values.length > 0) return { names, values };
-      return { names: ['input'], values: [inputStr.trim()] };
+      return { names: ['input'], values: [flat] };
     }
 
     function parseReadmeLocally(rawText) {
-      const blocks = rawText
-        .split(/\n---+\n|(?=^#{1,2}\s+Problem\b)|(?=^(?:Problem|Question)\s+\d+\s*[:.-])/im)
-        .map(b => b.trim())
-        .filter(b => b.length > 15);
-      const chunks = blocks.length ? blocks : [rawText.trim()];
+      const normalized = String(rawText || '').replace(/\r\n/g, '\n').trim();
+      const blocks = normalized
+        .split(/\n-{3,5}\n|(?=^#{1,2}\s+Problem\b)|(?=^(?:={4,}\n)?(?:Problem|Question)\s+\d+\s*[:.-])/im)
+        .map(b => b.replace(/^={4,}\n?|\n?={4,}$/g, '').trim())
+        .filter(b => b.length > 20 && !/^[=\-\s]+$/.test(b));
+      const chunks = blocks.length ? blocks : [normalized];
 
-      const extractPairs = (seg, isStdin) => {
+      const extractStandardPairs = (seg, isStdin) => {
         const out = [];
-        if (isStdin) {
-          const re = /Input\s*:\s*\n([\s\S]*?)\nOutput\s*:\s*\n([\s\S]*?)(?=\n(?:Example|Hidden|Constraints|$)|$)/gi;
-          let m;
-          while ((m = re.exec(seg)) !== null) {
-            out.push({ input: m[1].trim(), output: m[2].trim(), explanation: '' });
-          }
+        if (!seg) return out;
+        const multiRe = /Input\s*:\s*\n([\s\S]*?)\n\s*Output\s*:\s*\n?([\s\S]*?)(?=\n\s*(?:Explanation\s*:|Sample\s+\d+|Example\s+\d+|Hidden\s+Case\s+\d+|Constraints|\d+\.\s*[A-Z]{2,}|$)|$)/gi;
+        let m;
+        while ((m = multiRe.exec(seg)) !== null) {
+          const afterIdx = m.index + m[0].length;
+          const expM = seg.slice(afterIdx).match(/^\s*Explanation\s*:\s*([\s\S]*?)(?=\n\s*(?:Sample\s+\d+|Example\s+\d+|Hidden\s+Case\s+\d+|Constraints|\d+\.\s*[A-Z]{2,}|$)|$)/i);
+          out.push({
+            input: m[1].trim(),
+            output: m[2].trim(),
+            explanation: expM ? expM[1].replace(/\s+/g, ' ').trim() : ''
+          });
         }
-        if (!out.length) {
-          const re = /Input\s*:\s*(.+)\n\s*Output\s*:\s*(.+)/gi;
-          let m;
-          while ((m = re.exec(seg)) !== null) {
+        if (!out.length && !isStdin) {
+          const singleRe = /Input\s*:\s*(.+)\n\s*Output\s*:\s*(.+)/gi;
+          while ((m = singleRe.exec(seg)) !== null) {
             out.push({ input: m[1].trim(), output: m[2].trim(), explanation: '' });
           }
         }
         return out;
       };
 
+      const extractEvalPairs = (seg, isStdin) => {
+        const out = extractStandardPairs(seg, isStdin);
+        const testRe = /(?:^|\n)\s*Test\s+[A-Za-z0-9_]+\s*(?:\([^)]*\))?\s*:\s*\n([\s\S]*?)\n\s*Expected\s+Output\s*:\s*([^\n]+)/gi;
+        let m;
+        while ((m = testRe.exec(seg)) !== null) {
+          out.push({ input: m[1].trim(), output: m[2].trim(), explanation: '' });
+        }
+        return out;
+      };
+
       return chunks.map((block, idx) => {
-        const firstLine = (block.split('\n')[0] || '')
+        const cleanBlock = block.replace(/^={4,}\n?/gm, '').trim();
+        let firstLine = (cleanBlock.split('\n').find(l => l.trim()) || '').trim();
+        let titleDiff = null;
+        const parenDiffM = firstLine.match(/\((Easy|Medium|Hard)\)\s*$/i);
+        if (parenDiffM) {
+          titleDiff = parenDiffM[1][0].toUpperCase() + parenDiffM[1].slice(1).toLowerCase();
+          firstLine = firstLine.replace(/\((Easy|Medium|Hard)\)\s*$/i, '').trim();
+        }
+        const title = firstLine
           .replace(/^#+\s*/, '')
           .replace(/^(?:Problem|Question)\s*\d*\s*[:.-]\s*/i, '')
-          .trim();
-        const title = firstLine || `Custom Problem ${idx + 1}`;
-        const diffM = block.match(/Difficulty\s*:\s*(Easy|Medium|Hard)/i);
-        const difficulty = diffM ? diffM[1][0].toUpperCase() + diffM[1].slice(1).toLowerCase() : 'Medium';
-        const modeM = block.match(/Mode\s*:\s*(stdin|function)/i);
-        const isStdin = (modeM && modeM[1].toLowerCase() === 'stdin') || /stdin\/stdout/i.test(title);
-        const funcM = block.match(/Function\s*:\s*([A-Za-z_]\w*)/i);
-        const tagsM = block.match(/Tags\s*:\s*(.+)/i);
-        const tags = tagsM ? tagsM[1].split(',').map(t => t.trim()).filter(Boolean) : ['Custom'];
+          .trim() || `Custom Problem ${idx + 1}`;
 
-        const starterM = block.match(/Starter\s+Code\s*:\s*\n```(?:python3?|py)?\s*\n([\s\S]*?)```/i);
+        const diffM = cleanBlock.match(/Difficulty\s*:\s*(Easy|Medium|Hard)/i);
+        const difficulty = diffM
+          ? diffM[1][0].toUpperCase() + diffM[1].slice(1).toLowerCase()
+          : (titleDiff || 'Medium');
+
+        const funcM = cleanBlock.match(/Function\s*:\s*([A-Za-z_]\w*)/i);
+        const sigM = cleanBlock.match(/def\s+(?!main\b)([A-Za-z_]\w*)\s*\(([^)]*)\)(?:\s*->\s*([^\n:]+))?\s*:/);
+        const modeM = cleanBlock.match(/Mode\s*:\s*(stdin|function)/i);
+        const isStdin = modeM
+          ? modeM[1].toLowerCase() === 'stdin'
+          : (!sigM && !funcM && /stdin\/stdout/i.test(cleanBlock));
+
+        const tagsM = cleanBlock.match(/(?:Tags|Patterns\s+Covered)\s*:\s*(.+)/i);
+        const tags = tagsM
+          ? tagsM[1].split(/[,/]/).map(t => t.trim()).filter(Boolean).slice(0, 6)
+          : ['Custom'];
+
+        const starterM = cleanBlock.match(/Starter\s+Code\s*:\s*\n```(?:python3?|py)?\s*\n([\s\S]*?)```/i);
         const extractedStarter = starterM ? starterM[1] : '';
 
-        const hiddenRe = /(?:^|\n)(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?([\s\S]*?)(?=\nConstraints\s*:|$)/i;
-        const hiddenM = block.match(hiddenRe);
+        const hiddenRe = /(?:^|\n)(?:(?:#+\s*)?(?:Hidden|Private)\s+Test\s*Cases?\s*:?|(?:\d+\.\s*)?EVALUATION\s+TEST\s*CASES?(?:\s*\([^)]*\))?(?:\s*\n-+)?)\s*\n?([\s\S]*?)(?=\n(?:Constraints\s*:|\d+\.\s*CONSTRAINTS\b)|$)/i;
+        const hiddenM = cleanBlock.match(hiddenRe);
         const hiddenText = hiddenM ? hiddenM[1] : '';
-        const publicBlock = hiddenM ? block.replace(hiddenRe, '\n') : block;
-
-        const examples = extractPairs(publicBlock, isStdin);
-        const hiddenPairs = extractPairs(hiddenText, isStdin);
+        const publicBlock = hiddenM ? cleanBlock.replace(hiddenRe, '\n') : cleanBlock;
 
         const constraints = [];
-        const cM = publicBlock.match(/Constraints\s*:([\s\S]*)$/i);
+        const cM = publicBlock.match(/(?:Constraints\s*:|(?:\d+\.\s*)?CONSTRAINTS(?:\s*\n-+)?)\s*\n([\s\S]*?)(?=\n(?:\d+\.\s*[A-Z]{2,}|Sample\s+Test|Hidden\s+Test|Example\s+\d+)|$)/i);
         if (cM) {
           cM[1].split('\n').forEach(l => {
-            const c = l.replace(/^[-*•]\s*/, '').trim();
-            if (c) constraints.push(c);
+            const c = l.replace(/^\s*[-*•]\s*/, '').trim();
+            if (c && !/^-+$/.test(c)) constraints.push(c);
           });
         }
 
-        const descProse = publicBlock
-          .replace(/^.+\n/, '')
-          .replace(/Difficulty\s*:\s*.+\n?/i, '')
-          .replace(/Mode\s*:\s*.+\n?/i, '')
-          .replace(/Function\s*:\s*.+\n?/i, '')
-          .replace(/Tags\s*:\s*.+\n?/i, '')
-          .replace(/Starter\s+Code\s*:\s*\n```[\s\S]*?```\n?/i, '')
-          .replace(/(?:Sample\s+Test\s*Cases?|Examples?)\s*:[\s\S]*/i, '')
-          .replace(/Constraints\s*:[\s\S]*/i, '')
-          .trim();
+        const sampleSectionM = publicBlock.match(/(?:(?:Sample\s+Test\s*Cases?|Examples?)\s*:|(?:\d+\.\s*)?SAMPLE\s+INPUT\s*&\s*OUTPUT(?:\s*\n-+)?)\s*\n?([\s\S]*?)(?=\n(?:\d+\.\s*[A-Z]{2,}|Constraints\s*:)|$)/i);
+        const examples = extractStandardPairs(sampleSectionM ? sampleSectionM[1] : publicBlock, isStdin);
+        const hiddenPairs = extractEvalPairs(hiddenText, isStdin);
 
-        let paramNames = isStdin ? ['stdin'] : ['input'];
+        let descProse = '';
+        const stmtM = publicBlock.match(/(?:\d+\.\s*)?PROBLEM\s+STATEMENT(?:\s*\n-+)?\s*\n([\s\S]*?)(?=\n\d+\.\s*[A-Z]{2,}|\n(?:Sample|Constraints)|$)/i);
+        if (stmtM) {
+          descProse = stmtM[1].trim();
+        } else {
+          descProse = publicBlock
+            .replace(/^.+\n/, '')
+            .replace(/Difficulty\s*:\s*.+\n?/i, '')
+            .replace(/Mode\s*:\s*.+\n?/i, '')
+            .replace(/Function\s*:\s*.+\n?/i, '')
+            .replace(/(?:Tags|Patterns\s+Covered)\s*:\s*.+\n?/i, '')
+            .replace(/Recommended\s+Time\s+Limit\s*:\s*.+\n?/i, '')
+            .replace(/Target\s+Language\s*:\s*.+\n?/i, '')
+            .replace(/Starter\s+Code\s*:\s*\n```[\s\S]*?```\n?/i, '')
+            .replace(/(?:Sample\s+Test\s*Cases?|Examples?)\s*:[\s\S]*/i, '')
+            .replace(/Constraints\s*:[\s\S]*/i, '')
+            .trim();
+        }
+
+        let funcName = funcM ? funcM[1] : 'solve';
+        let sigParams = [];
+        if (sigM) {
+          if (!funcM) funcName = sigM[1];
+          sigParams = sigM[2]
+            .split(',')
+            .map(s => s.trim())
+            .filter(s => s && s !== 'self')
+            .map(s => s.split(':')[0].split('=')[0].trim());
+        } else if (!funcM && extractedStarter) {
+          const defM = extractedStarter.match(/def\s+(?!main\b)([A-Za-z_]\w*)\s*\(([^)]*)\)/);
+          if (defM) {
+            funcName = defM[1];
+            sigParams = defM[2]
+              .split(',')
+              .map(s => s.trim())
+              .filter(s => s && s !== 'self')
+              .map(s => s.split(':')[0].split('=')[0].trim());
+          }
+        }
+
+        let paramNames = isStdin ? ['stdin'] : (sigParams.length ? sigParams : ['input']);
+        const alignValues = (parsed, setParamNamesFromParsed) => {
+          if (setParamNamesFromParsed && !sigParams.length) {
+            paramNames = parsed.names;
+          }
+          if (sigParams.length && parsed.names.length > 0 && parsed.names[0] !== 'input') {
+            return sigParams.map(pn => {
+              const i = parsed.names.indexOf(pn);
+              return i !== -1 ? parsed.values[i] : '';
+            });
+          }
+          return parsed.values;
+        };
+
         const sampleCases = examples.map((ex, i) => {
           if (isStdin) return { inputs: [ex.input], expected: ex.output };
           const parsed = parseParamValuePairs(ex.input);
-          if (i === 0) paramNames = parsed.names;
-          return { inputs: parsed.values, expected: ex.output };
+          return { inputs: alignValues(parsed, i === 0), expected: ex.output };
         });
 
         const hiddenCases = hiddenPairs.map(hp => {
           if (isStdin) return { inputs: [hp.input], expected: hp.output };
           const parsed = parseParamValuePairs(hp.input);
-          return { inputs: parsed.values, expected: hp.output };
+          return { inputs: alignValues(parsed, false), expected: hp.output };
         });
 
-        let funcName = funcM ? funcM[1] : 'solve';
-        if (!funcM && extractedStarter) {
-          const defM = extractedStarter.match(/def\s+([A-Za-z_]\w*)\s*\(/);
-          if (defM && defM[1] !== 'main') funcName = defM[1];
-        }
+        const formattedExamples = examples.map(ex => ({
+          input: ex.input.replace(/\n\s*/g, isStdin ? '\n' : ', '),
+          output: ex.output,
+          explanation: ex.explanation || ''
+        }));
 
         const starterCode = extractedStarter
           ? extractedStarter.trimEnd() + '\n'
           : (isStdin
               ? 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    # Write your Python 3 stdin/stdout solution here\n    pass\n\nif __name__ == "__main__":\n    main()\n'
-              : `class Solution:\n    def ${funcName}(self, ${paramNames.join(', ')}):\n        # Write your Python 3 solution here\n        pass\n`);
+              : (sigM
+                  ? `${sigM[0]}\n    # Write your Python 3 solution here\n    pass\n`
+                  : `class Solution:\n    def ${funcName}(self, ${paramNames.join(', ')}):\n        # Write your Python 3 solution here\n        pass\n`));
+
+        const timeC = (cleanBlock.match(/Expected\s+Time\s+Complexity\s*:\s*(.+)/i) || [])[1] || 'Depends';
+        const spaceC = (cleanBlock.match(/Expected\s+Space\s+Complexity\s*:\s*(.+)/i) || [])[1] || 'Depends';
+        const descHtml = (descProse || title)
+          .split(/\n\s*\n/)
+          .map(para => `<p>${escapeHtml(para.trim()).replace(/\n/g, '<br>')}</p>`)
+          .join('');
 
         return {
           id: `custom-${Date.now()}-${idx}`,
@@ -1953,16 +2099,16 @@ Constraints:
           difficulty,
           mode: isStdin ? 'stdin' : 'function',
           isCustom: true,
-          rawSource: stripHiddenSection(block),
+          rawSource: stripHiddenSection(cleanBlock),
           tags,
           funcName,
           paramNames,
           orderInsensitive: false,
-          description: `<p>${escapeHtml(descProse || title).replace(/\n/g, '<br>')}</p>`,
-          examples,
+          description: descHtml,
+          examples: formattedExamples,
           constraints,
           hints: ['Trace through the sample test cases carefully.', 'Ask AI Coach for Python 3 hints or complexity analysis.'],
-          editorial: { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: 'Depends', spaceComplexity: 'Depends' },
+          editorial: { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: timeC.trim(), spaceComplexity: spaceC.trim() },
           starterCode,
           sampleCases: sampleCases.length ? sampleCases : [{ inputs: [''], expected: '' }],
           hiddenCases
