@@ -1137,11 +1137,135 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       updateSolvedCounter();
     }
 
+    function highlightCodeValue(valStr) {
+      const s = String(valStr ?? '');
+      const tokenRe = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:True|False|None|true|false|null)\b|-?\d+(?:\.\d+)?|[\[\]{}(),:])/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = tokenRe.exec(s)) !== null) {
+        if (m.index > last) out += escapeHtml(s.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('"') || tok.startsWith("'")) {
+          out += `<span class="text-emerald-300">${escapeHtml(tok)}</span>`;
+        } else if (/^(?:True|False|None|true|false|null)$/.test(tok)) {
+          out += `<span class="text-purple-300 font-semibold">${escapeHtml(tok)}</span>`;
+        } else if (/^-?\d/.test(tok)) {
+          out += `<span class="text-amber-300">${escapeHtml(tok)}</span>`;
+        } else {
+          out += `<span class="text-lc-muted">${escapeHtml(tok)}</span>`;
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < s.length) out += escapeHtml(s.slice(last));
+      return out;
+    }
+
+    function formatExampleInputHtml(inputStr, mode) {
+      const raw = String(inputStr ?? '');
+      if (mode === 'stdin') {
+        return `<pre class="mt-1 p-2 rounded-lg bg-[#0d1117] border border-sky-500/20 text-sky-200 whitespace-pre-wrap overflow-x-auto">${escapeHtml(raw)}</pre>`;
+      }
+      const parsed = parseParamValuePairs(raw);
+      if (parsed.names.length > 0 && parsed.names[0] !== 'input') {
+        return `<div class="mt-1 space-y-1">${parsed.names.map((name, idx) => `
+          <div class="flex flex-wrap items-baseline gap-1.5">
+            <span class="text-cyan-300 font-semibold">${escapeHtml(name)}</span>
+            <span class="text-lc-muted">=</span>
+            <span class="break-all">${highlightCodeValue(parsed.values[idx])}</span>
+          </div>
+        `).join('')}</div>`;
+      }
+      return `<div class="mt-0.5 break-all">${highlightCodeValue(raw)}</div>`;
+    }
+
+    function formatInlineRichText(text) {
+      const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*|\b(?:EXACTLY TWO|SMALLER|HIGHER|LEXICOGRAPHICALLY SMALLEST|NOT|ONLY)\b)/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = tokenRe.exec(text)) !== null) {
+        if (m.index > last) out += escapeHtml(text.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('`') && tok.endsWith('`')) {
+          out += `<code class="px-1.5 py-0.5 mx-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/25 font-mono text-[0.85em]">${escapeHtml(tok.slice(1, -1))}</code>`;
+        } else if (tok.startsWith('**') && tok.endsWith('**')) {
+          out += `<strong class="text-white font-semibold">${escapeHtml(tok.slice(2, -2))}</strong>`;
+        } else {
+          out += `<span class="px-1 py-0.5 rounded bg-lc-accent/15 text-lc-accent font-semibold text-[0.9em]">${escapeHtml(tok)}</span>`;
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < text.length) out += escapeHtml(text.slice(last));
+      return out;
+    }
+
+    function formatRichProseHtml(rawText) {
+      const blocks = String(rawText || '').trim().split(/\n\s*\n/).filter(Boolean);
+      return blocks.map(block => {
+        const lines = block.split('\n').map(l => l.trimEnd());
+        const ruleLines = [];
+        const proseLines = [];
+        lines.forEach(line => {
+          const ruleM = line.match(/^\s*(\d+\.|[-*•])\s+(.+)$/);
+          if (ruleM) {
+            ruleLines.push({ marker: ruleM[1], text: ruleM[2] });
+          } else if (ruleLines.length > 0 && /^\s{2,}\S/.test(line)) {
+            ruleLines[ruleLines.length - 1].text += ' ' + line.trim();
+          } else {
+            proseLines.push(line.trim());
+          }
+        });
+
+        let html = '';
+        if (proseLines.length) {
+          html += `<p class="leading-relaxed text-lc-text/90">${formatInlineRichText(proseLines.join(' '))}</p>`;
+        }
+        if (ruleLines.length) {
+          html += `<div class="space-y-1.5 pt-1">${ruleLines.map(r => `
+            <div class="flex items-start gap-2 rounded-lg bg-sky-500/5 border border-sky-500/15 px-3 py-2">
+              <span class="font-mono text-[11px] font-bold text-sky-400 shrink-0 mt-0.5">${escapeHtml(r.marker)}</span>
+              <span class="text-xs leading-relaxed text-lc-text/95">${formatInlineRichText(r.text)}</span>
+            </div>
+          `).join('')}</div>`;
+        }
+        return html;
+      }).join('');
+    }
+
+    function formatConstraintHtml(c) {
+      const tokenRe = /(<=|>=|==|!=|<|>|\d+\^\d+|\b\d+\b|`[^`]+`|[A-Za-z_]\w*(?:\[[A-Za-z0-9_]+\])?)/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = tokenRe.exec(c)) !== null) {
+        if (m.index > last) out += escapeHtml(c.slice(last, m.index));
+        const tok = m[0];
+        if (/^(<=|>=|==|!=|<|>)$/.test(tok)) {
+          out += `<span class="text-rose-400 font-semibold">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="text-amber-300">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith('`')) {
+          out += `<span class="text-cyan-300">${escapeHtml(tok.slice(1, -1))}</span>`;
+        } else if (/^(?:O|N|len|grid|nums|freq|heat|target|max_freq|s|prices|coins|amount|intervals|strs)\b/i.test(tok) || tok.includes('[')) {
+          out += `<span class="text-cyan-300">${escapeHtml(tok)}</span>`;
+        } else {
+          out += escapeHtml(tok);
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < c.length) out += escapeHtml(c.slice(last));
+      return out;
+    }
+
     function renderDescription(p) {
       const el = document.getElementById('tab-description');
       const isSolved = state.solvedIds.includes(p.id);
       const sampleCount = (p.sampleCases || []).length;
       const hiddenCount = (p.hiddenCases || []).length;
+      const sigDisplay = p.mode === 'stdin'
+        ? 'stdin → stdout'
+        : `def ${p.funcName || 'solve'}(${(p.paramNames || []).join(', ')})`;
 
       el.innerHTML = `
         <div class="space-y-2.5">
@@ -1151,35 +1275,61 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getDiffBadgeClass(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
-            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-lc-canvas border border-lc-border text-lc-muted">${sampleCount} Sample &bull; ${hiddenCount} Hidden</span>
-            ${p.mode === 'stdin' ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">stdin/stdout</span>' : ''}
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-300">${sampleCount} Sample</span>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300">🔒 ${hiddenCount} Hidden</span>
+            ${p.mode === 'stdin' ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">stdin/stdout</span>' : ''}
             ${p.isCustom ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-lc-accent/15 text-lc-accent border border-lc-accent/30">CUSTOM</span>' : ''}
             ${(p.tags || []).map(t => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-lc-canvas border border-lc-border text-lc-muted">${escapeHtml(t)}</span>`).join('')}
           </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#131722] border border-cyan-500/20 text-[11px] font-mono">
+            <span class="text-[10px] uppercase font-bold text-cyan-400 shrink-0">Signature</span>
+            <span class="text-cyan-200 truncate">${escapeHtml(sigDisplay)}</span>
+          </div>
         </div>
-        <div class="text-xs sm:text-[13px] text-lc-text/90 leading-relaxed space-y-2.5">${p.description}</div>
+
+        <div class="bg-[#14171f] border border-sky-500/20 border-l-2 border-l-sky-400 rounded-xl p-3.5 space-y-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Problem Statement</div>
+          <div class="text-xs sm:text-[13px] text-lc-text/90 leading-relaxed space-y-2.5">${p.description}</div>
+        </div>
+
         <div class="space-y-2.5">
           ${(p.examples || []).map((ex, i) => `
-            <div class="bg-lc-canvas border border-lc-border rounded-xl p-3 space-y-1 text-xs font-mono">
-              <div class="font-sans font-semibold text-white mb-1">Example ${i + 1}:</div>
-              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Input:</span> ${escapeHtml(ex.input)}</div>
-              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Output:</span> ${escapeHtml(ex.output)}</div>
-              ${ex.explanation ? `<div class="font-sans text-lc-muted pt-0.5"><span class="font-semibold text-lc-text">Explanation:</span> ${escapeHtml(ex.explanation)}</div>` : ''}
+            <div class="bg-lc-canvas border border-lc-border border-l-2 border-l-lc-accent rounded-xl p-3.5 space-y-2 text-xs font-mono">
+              <div class="flex items-center justify-between">
+                <span class="font-sans text-xs font-bold px-2 py-0.5 rounded-md bg-lc-accent/15 text-lc-accent border border-lc-accent/30">Example ${i + 1}</span>
+                <span class="text-[10px] text-lc-muted">Sample Case</span>
+              </div>
+              <div class="rounded-lg bg-[#12161f] border border-sky-500/20 p-2.5">
+                <span class="inline-block text-[10px] font-sans font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 mb-1">Input</span>
+                ${formatExampleInputHtml(ex.input, p.mode)}
+              </div>
+              <div class="rounded-lg bg-[#111a14] border border-lc-easy/25 p-2.5">
+                <span class="inline-block text-[10px] font-sans font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-lc-easy/15 text-lc-easy border border-lc-easy/30 mr-2">Output</span>
+                <span class="text-lc-easy font-semibold whitespace-pre-wrap">${p.mode === 'stdin' ? escapeHtml(ex.output) : highlightCodeValue(ex.output)}</span>
+              </div>
+              ${ex.explanation ? `
+                <div class="rounded-lg bg-[#181420] border border-purple-500/20 p-2.5 font-sans text-xs text-purple-100/85 leading-relaxed">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 mr-1.5">Explanation</span>
+                  ${formatInlineRichText(ex.explanation)}
+                </div>
+              ` : ''}
             </div>
           `).join('')}
         </div>
+
         ${(p.constraints && p.constraints.length) ? `
-          <div class="space-y-1.5">
-            <div class="text-xs font-semibold text-white">Constraints:</div>
-            <ul class="list-disc list-inside space-y-1 text-xs text-lc-muted font-mono">
-              ${p.constraints.map(c => `<li>${escapeHtml(c)}</li>`).join('')}
+          <div class="bg-[#1b1316] border border-rose-500/20 border-l-2 border-l-rose-400 rounded-xl p-3.5 space-y-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-rose-300">Constraints</div>
+            <ul class="space-y-1 text-xs font-mono text-lc-text/90">
+              ${p.constraints.map(c => `<li class="flex items-start gap-2"><span class="text-rose-400">&bull;</span><span>${formatConstraintHtml(c)}</span></li>`).join('')}
             </ul>
           </div>
         ` : ''}
+
         ${p.rawSource ? `
           <details class="bg-lc-canvas border border-lc-border rounded-xl overflow-hidden">
             <summary class="px-3.5 py-2 text-xs font-semibold text-lc-muted cursor-pointer hover:text-white">📄 View Imported Source (Hidden Tests Masked)</summary>
-            <pre class="p-3 text-[11px] font-mono text-lc-muted border-t border-lc-border whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(p.rawSource)}</pre>
+            <pre class="p-3 text-[11px] font-mono text-lc-muted border-t border-lc-border whitespace-pre-wrap max-h-56 overflow-y-auto">${escapeHtml(p.rawSource).replace(/(\[Hidden[^\]]*Masked\])/g, '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">$1</span>')}</pre>
           </details>
         ` : ''}
       `;
@@ -2087,10 +2237,7 @@ Constraints:
 
         const timeC = (cleanBlock.match(/Expected\s+Time\s+Complexity\s*:\s*(.+)/i) || [])[1] || 'Depends';
         const spaceC = (cleanBlock.match(/Expected\s+Space\s+Complexity\s*:\s*(.+)/i) || [])[1] || 'Depends';
-        const descHtml = (descProse || title)
-          .split(/\n\s*\n/)
-          .map(para => `<p>${escapeHtml(para.trim()).replace(/\n/g, '<br>')}</p>`)
-          .join('');
+        const descHtml = formatRichProseHtml(descProse || title);
 
         return {
           id: `custom-${Date.now()}-${idx}`,
@@ -2189,7 +2336,7 @@ ${rawText.slice(0, 14000)}`;
           funcName: fn,
           paramNames: pNames,
           orderInsensitive: false,
-          description: `<p>${escapeHtml(item.description).replace(/\n/g, '<br>')}</p>`,
+          description: formatRichProseHtml(item.description),
           examples: sCases.map(c => ({
             input: isStdin ? c.inputs[0] : c.inputs.map((v, i) => `${pNames[i] || 'arg'} = ${v}`).join(', '),
             output: c.expected,
@@ -2212,10 +2359,48 @@ ${rawText.slice(0, 14000)}`;
       document.getElementById('import-preview').classList.remove('hidden');
       document.getElementById('import-footer').classList.remove('hidden');
       document.getElementById('import-preview-summary').textContent = `Parsed ${problems.length} Python 3 problem(s):`;
-      document.getElementById('import-preview-list').innerHTML = problems.map(p => `
-        <div class="bg-lc-canvas border border-lc-border rounded-lg px-3 py-2 flex items-center justify-between text-xs">
-          <span class="font-semibold text-white">${escapeHtml(p.title)} <span class="text-[10px] font-mono text-sky-400">(${p.mode})</span></span>
-          <span class="font-mono text-[11px] text-lc-muted">${p.sampleCases.length} Sample &bull; ${p.hiddenCases.length} Hidden</span>
+      const listEl = document.getElementById('import-preview-list');
+      listEl.className = 'space-y-3 max-h-80 overflow-y-auto pr-1';
+      listEl.innerHTML = problems.map(p => `
+        <div class="bg-lc-canvas border border-lc-border border-l-2 border-l-lc-accent rounded-xl p-3.5 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-bold text-white">${escapeHtml(p.title)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDiffBadgeClass(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escapeHtml(p.mode)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 font-mono text-[10px]">
+              <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">${p.sampleCases.length} Sample</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">🔒 ${p.hiddenCases.length} Hidden</span>
+            </div>
+          </div>
+
+          <div class="px-2.5 py-1 rounded-lg bg-[#131722] border border-cyan-500/20 font-mono text-[11px] text-cyan-200 truncate">
+            ${escapeHtml(p.mode === 'stdin' ? 'stdin → stdout' : `def ${p.funcName}(${(p.paramNames || []).join(', ')})`)}
+          </div>
+
+          <div class="rounded-lg bg-[#14171f] border border-sky-500/20 p-2.5 text-[11px] space-y-1.5 max-h-28 overflow-y-auto">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-sky-400">Parsed Question</div>
+            ${p.description}
+          </div>
+
+          ${(p.examples || []).length ? `
+            <div class="space-y-1.5">
+              ${p.examples.slice(0, 2).map((ex, idx) => `
+                <div class="rounded-lg bg-[#111318] border border-lc-border p-2 font-mono text-[11px] space-y-1">
+                  <div class="font-sans text-[10px] font-bold text-lc-accent">Example ${idx + 1}</div>
+                  <div class="flex flex-wrap items-start gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[9px] font-sans font-bold uppercase shrink-0">Input</span>
+                    <div class="flex-1 min-w-0">${formatExampleInputHtml(ex.input, p.mode)}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-lc-easy/15 text-lc-easy text-[9px] font-sans font-bold uppercase shrink-0">Output</span>
+                    <span class="text-lc-easy font-semibold">${p.mode === 'stdin' ? escapeHtml(ex.output) : highlightCodeValue(ex.output)}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
         </div>
       `).join('');
     }
