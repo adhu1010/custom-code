@@ -472,6 +472,14 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           } catch {
             memoryMap.set(key, String(val));
           }
+        },
+        removeItem(key) {
+          try {
+            if (useNative) window.localStorage.removeItem(key);
+            memoryMap.delete(key);
+          } catch {
+            memoryMap.delete(key);
+          }
         }
       };
     })();
@@ -541,7 +549,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     // =========================================================================
     // 4. APPLICATION STATE & PERSISTENCE
     // =========================================================================
-    const STORAGE_KEY = 'pycodelab_state_v2';
+    const STORAGE_KEY = 'pycodelab_imported_questions_v1';
     const WORKER_TIMEOUT_MS = 5000;
 
     const state = {
@@ -590,42 +598,43 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     }
 
     function loadState() {
-      const raw = SafeStorage.getItem(STORAGE_KEY) || SafeStorage.getItem('pycodelab_state_v1');
+      const raw = SafeStorage.getItem(STORAGE_KEY);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
-          state.fontSize = parsed.fontSize || 13.5;
-          state.customProblems = parsed.customProblems || [];
-          state.codeByProblem = parsed.codeByProblem || {};
-          state.solvedIds = parsed.solvedIds || [];
-          state.submissions = parsed.submissions || {};
-          state.customTestcases = parsed.customTestcases || {};
-          if (parsed.gitRepo) {
-            state.gitRepo.autoCommit = parsed.gitRepo.autoCommit !== undefined ? parsed.gitRepo.autoCommit : true;
-            const cfg = parsed.gitRepo.config || {};
-            state.gitRepo.config = {
-              ...state.gitRepo.config,
-              ...cfg,
-              ghOwnerRepo: cfg.ghOwnerRepo || (cfg.ghOwner && cfg.ghRepo ? `${cfg.ghOwner}/${cfg.ghRepo}` : '')
-            };
-            state.gitRepo.commits = parsed.gitRepo.commits || [];
-            state.gitRepo.files = parsed.gitRepo.files || {};
+          if (Array.isArray(parsed)) {
+            state.customProblems = parsed;
+          } else if (parsed && Array.isArray(parsed.customProblems)) {
+            state.customProblems = parsed.customProblems;
           }
         } catch { /* ignore malformed storage */ }
+      } else {
+        const legacyRaw = SafeStorage.getItem('pycodelab_state_v2');
+        if (legacyRaw) {
+          try {
+            const legacyParsed = JSON.parse(legacyRaw);
+            if (legacyParsed && Array.isArray(legacyParsed.customProblems)) {
+              state.customProblems = legacyParsed.customProblems;
+            }
+          } catch { /* ignore */ }
+        }
+      }
+      SafeStorage.removeItem('pycodelab_state_v1');
+      SafeStorage.removeItem('pycodelab_state_v2');
+      if (state.customProblems.length) {
+        saveState();
+      } else {
+        SafeStorage.removeItem(STORAGE_KEY);
       }
       ensureBaseGitFiles();
     }
 
     function saveState() {
-      SafeStorage.setItem(STORAGE_KEY, JSON.stringify({
-        fontSize: state.fontSize,
-        customProblems: state.customProblems,
-        codeByProblem: state.codeByProblem,
-        solvedIds: state.solvedIds,
-        submissions: state.submissions,
-        customTestcases: state.customTestcases,
-        gitRepo: state.gitRepo
-      }));
+      if (state.customProblems.length) {
+        SafeStorage.setItem(STORAGE_KEY, JSON.stringify(state.customProblems));
+      } else {
+        SafeStorage.removeItem(STORAGE_KEY);
+      }
     }
 
     // =========================================================================
@@ -678,7 +687,6 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           const p = getCurrentProblem();
           const pid = p ? p.id : '__scratch__';
           state.codeByProblem[pid] = fb.value;
-          saveState();
         });
       }
 
@@ -735,7 +743,6 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           const val = monacoEditor.getValue();
           state.codeByProblem[pid] = val;
           if (fb) fb.value = val;
-          saveState();
         });
 
         monacoEditor.addCommand(
