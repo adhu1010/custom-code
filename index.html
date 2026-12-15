@@ -2848,6 +2848,7 @@ Strict requirements for BOTH problems:
    - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity") stored separately so the UI can keep them hidden unless explicitly revealed.`;
 
       const resp = await callGeminiProxy({
+        thinkingLevel: 'high',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -2990,6 +2991,7 @@ USER QUESTION:
 ${promptText}`;
 
       const resp = await callGeminiProxy({
+        thinkingLevel: 'high',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -3048,7 +3050,10 @@ ${promptText}`;
         throw new Error(resp.reason || resp.error || 'Gemini AI is unavailable (ensure GEMINI_API_KEY is configured).');
       }
       const parsed = JSON.parse(resp.text);
-      return { problem: normalizeGeneratedProblem(parsed, promptText, 'Gemini AI'), engine: 'Gemini AI' };
+      const modelLabel = resp.model
+        ? `${resp.model}${resp.rateLimitedFallback ? ' (429 fallback)' : ''}`
+        : 'Gemini AI';
+      return { problem: normalizeGeneratedProblem(parsed, promptText, 'Gemini AI'), engine: modelLabel };
     }
 
     function renderCreatorPreview(p, engineLabel) {

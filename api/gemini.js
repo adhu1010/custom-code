@@ -1,4 +1,57 @@
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
+const ALLOWED_THINKING_LEVELS = new Set(['low', 'medium', 'high', 'xhigh']);
+
+function resolveThinkingLevel(requested) {
+  const candidate = String(requested || process.env.GEMINI_THINKING_LEVEL || 'medium').toLowerCase().trim();
+  return ALLOWED_THINKING_LEVELS.has(candidate) ? candidate : 'medium';
+}
+
+function buildPayload(body, thinkingLevel) {
+  const base = body?.payload && typeof body.payload === 'object'
+    ? { ...body.payload }
+    : {
+        contents: body?.contents || [{ parts: [{ text: String(body?.prompt || '') }] }],
+        ...(body?.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
+        ...(body?.generationConfig ? { generationConfig: body.generationConfig } : {})
+      };
+
+  const existingGenConfig = base.generationConfig && typeof base.generationConfig === 'object'
+    ? base.generationConfig
+    : {};
+  const existingThinking = existingGenConfig.thinkingConfig && typeof existingGenConfig.thinkingConfig === 'object'
+    ? existingGenConfig.thinkingConfig
+    : {};
+
+  base.generationConfig = {
+    ...existingGenConfig,
+    thinkingConfig: {
+      thinkingLevel,
+      ...existingThinking
+    }
+  };
+  return base;
+}
+
+async function callModel(model, apiKey, payload) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+
+function extractResponseText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  const nonThought = parts.find(p => !p?.thought && typeof p?.text === 'string');
+  if (nonThought) return nonThought.text;
+  const anyText = parts.find(p => typeof p?.text === 'string');
+  return anyText ? anyText.text : '';
+}
 
 export async function POST(request) {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -22,41 +75,43 @@ export async function POST(request) {
     );
   }
 
-  const model = typeof body?.model === 'string' && body.model.trim()
+  const primaryModel = typeof body?.model === 'string' && body.model.trim()
     ? body.model.trim()
-    : DEFAULT_MODEL;
-
-  const payload = body?.payload && typeof body.payload === 'object'
-    ? body.payload
-    : {
-        contents: body?.contents || [{ parts: [{ text: String(body?.prompt || '') }] }],
-        ...(body?.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
-        ...(body?.generationConfig ? { generationConfig: body.generationConfig } : {})
-      };
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    : PRIMARY_MODEL;
+  const thinkingLevel = resolveThinkingLevel(body?.thinkingLevel);
+  const payload = buildPayload(body, thinkingLevel);
 
   try {
-    const upstream = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    let usedModel = primaryModel;
+    let rateLimitedFallback = false;
+    let { res: upstream, data } = await callModel(usedModel, apiKey, payload);
 
-    const data = await upstream.json().catch(() => ({}));
+    if (upstream.status === 429 && usedModel !== FALLBACK_MODEL) {
+      usedModel = FALLBACK_MODEL;
+      rateLimitedFallback = true;
+      ({ res: upstream, data } = await callModel(usedModel, apiKey, payload));
+    }
 
     if (!upstream.ok) {
       const errMsg = data?.error?.message || `Gemini API returned HTTP ${upstream.status}`;
       return Response.json(
-        { fallback: true, error: errMsg, status: upstream.status },
+        {
+          fallback: true,
+          model: usedModel,
+          rateLimitedFallback,
+          error: errMsg,
+          status: upstream.status
+        },
         { status: 200 }
       );
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     return Response.json({
       fallback: false,
-      text,
+      model: usedModel,
+      thinkingLevel,
+      rateLimitedFallback,
+      text: extractResponseText(data),
       data
     });
   } catch (err) {
