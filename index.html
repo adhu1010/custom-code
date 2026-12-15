@@ -112,8 +112,8 @@
       </div>
 
       <div class="hidden lg:flex items-center gap-2 ml-1 min-w-0">
-        <span id="nav-current-title" class="text-xs font-semibold text-white truncate max-w-[230px]">1. Two Sum</span>
-        <span id="nav-current-diff" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lc-easy/15 text-lc-easy border border-lc-easy/30 shrink-0">Easy</span>
+        <span id="nav-current-title" class="text-xs font-semibold text-white truncate max-w-[230px]">No Questions Loaded</span>
+        <span id="nav-current-diff" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lc-elevated text-lc-muted border border-lc-border shrink-0">Empty</span>
       </div>
     </div>
 
@@ -241,7 +241,7 @@
           </div>
           <div class="flex items-center gap-3 pb-1">
             <span class="hidden md:inline text-[10px] font-mono text-lc-muted">Ctrl+Enter: Run &bull; Ctrl+Shift+Enter: Submit</span>
-            <span id="solved-counter" class="text-[11px] font-mono text-lc-muted">0 / 10 Solved</span>
+            <span id="solved-counter" class="text-[11px] font-mono text-lc-muted">0 / 0 Solved</span>
           </div>
         </div>
 
@@ -265,7 +265,7 @@
     <div class="px-4 py-3.5 border-b border-lc-border flex items-center justify-between bg-lc-elevated">
       <div>
         <h2 class="text-sm font-bold text-white">Python 3 Problem List</h2>
-        <p id="drawer-subtitle" class="text-[11px] text-lc-muted">10 Built-in Problems</p>
+        <p id="drawer-subtitle" class="text-[11px] text-lc-muted">0 Problems</p>
       </div>
       <button id="btn-close-drawer" class="p-1.5 rounded-lg hover:bg-lc-panelHover text-lc-muted hover:text-white transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -534,232 +534,9 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     }
 
     // =========================================================================
-    // 3. 10 BUILT-IN CLASSIC PYTHON 3 PROBLEMS
+    // 3. BUILT-IN PROBLEMS (Empty by default — import via readme.txt)
     // =========================================================================
-    const BUILTIN_PROBLEMS = [
-      {
-        id: 'two-sum', number: 1, title: 'Two Sum', difficulty: 'Easy', tags: ['Array', 'Hash Table'],
-        mode: 'function', funcName: 'twoSum', paramNames: ['nums', 'target'], orderInsensitive: true,
-        description: '<p>Given an array of integers <code class="lc-code-inline">nums</code> and an integer <code class="lc-code-inline">target</code>, return <em>indices of the two numbers such that they add up to <code class="lc-code-inline">target</code></em>.</p><p>You may assume that each input would have <strong>exactly one solution</strong>, and you may not use the same element twice. You can return the answer in any order.</p>',
-        examples: [
-          { input: 'nums = [2, 7, 11, 15], target = 9', output: '[0, 1]', explanation: 'Because nums[0] + nums[1] == 9, we return [0, 1].' },
-          { input: 'nums = [3, 2, 4], target = 6', output: '[1, 2]', explanation: '' }
-        ],
-        constraints: ['2 <= len(nums) <= 10^4', '-10^9 <= nums[i] <= 10^9', 'Only one valid answer exists.'],
-        hints: ['A brute force approach checks every pair in O(n^2).', 'Use a dictionary to map seen values to their index in O(n) time.'],
-        editorial: { approach: 'Iterate through nums with enumerate(), maintaining seen[val] = idx. For each num, check if target - num is already in seen.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
-        starterCode: 'class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        seen: Dict[int, int] = {}\n        for i, num in enumerate(nums):\n            comp = target - num\n            if comp in seen:\n                return [seen[comp], i]\n            seen[num] = i\n        return []\n',
-        sampleCases: [
-          { inputs: ['[2, 7, 11, 15]', '9'], expected: '[0, 1]' },
-          { inputs: ['[3, 2, 4]', '6'], expected: '[1, 2]' }
-        ],
-        hiddenCases: [
-          { inputs: ['[3, 3]', '6'], expected: '[0, 1]' },
-          { inputs: ['[-1, -2, -3, -4, -5]', '-8'], expected: '[2, 4]' },
-          { inputs: ['[0, 4, 3, 0]', '0'], expected: '[0, 3]' }
-        ]
-      },
-      {
-        id: 'valid-parentheses', number: 20, title: 'Valid Parentheses', difficulty: 'Easy', tags: ['String', 'Stack'],
-        mode: 'function', funcName: 'isValid', paramNames: ['s'], orderInsensitive: false,
-        description: '<p>Given a string <code class="lc-code-inline">s</code> containing just the characters <code class="lc-code-inline">(</code>, <code class="lc-code-inline">)</code>, <code class="lc-code-inline">{</code>, <code class="lc-code-inline">}</code>, <code class="lc-code-inline">[</code> and <code class="lc-code-inline">]</code>, determine if the input string is valid.</p>',
-        examples: [
-          { input: 's = "()"', output: 'True', explanation: '' },
-          { input: 's = "()[]{}"', output: 'True', explanation: '' },
-          { input: 's = "(]"', output: 'False', explanation: '' }
-        ],
-        constraints: ['1 <= len(s) <= 10^4', 's consists of parentheses only.'],
-        hints: ['Use a Python list as a stack.', 'Map each closing bracket to its matching opening bracket and check stack.pop().'],
-        editorial: { approach: 'Push opening brackets onto a stack; on closing brackets, ensure stack is non-empty and the popped bracket matches.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
-        starterCode: 'class Solution:\n    def isValid(self, s: str) -> bool:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['"()"'], expected: 'True' },
-          { inputs: ['"()[]{}"'], expected: 'True' },
-          { inputs: ['"(]"'], expected: 'False' }
-        ],
-        hiddenCases: [
-          { inputs: ['"([{}])"'], expected: 'True' },
-          { inputs: ['"((("'], expected: 'False' },
-          { inputs: ['"]"'], expected: 'False' }
-        ]
-      },
-      {
-        id: 'best-time-stock', number: 121, title: 'Best Time to Buy and Sell Stock', difficulty: 'Easy', tags: ['Array', 'Dynamic Programming'],
-        mode: 'function', funcName: 'maxProfit', paramNames: ['prices'], orderInsensitive: false,
-        description: '<p>You are given an array <code class="lc-code-inline">prices</code> where <code class="lc-code-inline">prices[i]</code> is the price of a given stock on the <code class="lc-code-inline">i</code>th day. Return the maximum profit you can achieve from a single buy and sell. If you cannot achieve any profit, return <code class="lc-code-inline">0</code>.</p>',
-        examples: [
-          { input: 'prices = [7, 1, 5, 3, 6, 4]', output: '5', explanation: 'Buy on day 2 (price = 1) and sell on day 5 (price = 6), profit = 6 - 1 = 5.' },
-          { input: 'prices = [7, 6, 4, 3, 1]', output: '0', explanation: 'No profitable transaction.' }
-        ],
-        constraints: ['1 <= len(prices) <= 10^5', '0 <= prices[i] <= 10^4'],
-        hints: ['Track min_price seen so far.', 'Update max_profit = max(max_profit, price - min_price) at each step.'],
-        editorial: { approach: 'Single pass tracking the running minimum price and maximum profit.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
-        starterCode: 'class Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['[7, 1, 5, 3, 6, 4]'], expected: '5' },
-          { inputs: ['[7, 6, 4, 3, 1]'], expected: '0' }
-        ],
-        hiddenCases: [
-          { inputs: ['[2, 4, 1]'], expected: '2' },
-          { inputs: ['[1, 2]'], expected: '1' },
-          { inputs: ['[5]'], expected: '0' }
-        ]
-      },
-      {
-        id: 'maximum-subarray', number: 53, title: 'Maximum Subarray', difficulty: 'Medium', tags: ['Array', 'Dynamic Programming'],
-        mode: 'function', funcName: 'maxSubArray', paramNames: ['nums'], orderInsensitive: false,
-        description: '<p>Given an integer array <code class="lc-code-inline">nums</code>, find the contiguous subarray with the largest sum, and return its sum.</p>',
-        examples: [
-          { input: 'nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]', output: '6', explanation: 'The subarray [4,-1,2,1] has the largest sum 6.' },
-          { input: 'nums = [1]', output: '1', explanation: '' }
-        ],
-        constraints: ['1 <= len(nums) <= 10^5', '-10^4 <= nums[i] <= 10^4'],
-        hints: ['Use Kadane\'s Algorithm.', 'At each element x, cur = max(x, cur + x).'],
-        editorial: { approach: 'Kadane\'s algorithm maintains the best subarray sum ending at the current index.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
-        starterCode: 'class Solution:\n    def maxSubArray(self, nums: List[int]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['[-2, 1, -3, 4, -1, 2, 1, -5, 4]'], expected: '6' },
-          { inputs: ['[1]'], expected: '1' }
-        ],
-        hiddenCases: [
-          { inputs: ['[5, 4, -1, 7, 8]'], expected: '23' },
-          { inputs: ['[-3, -2, -5]'], expected: '-2' },
-          { inputs: ['[-1]'], expected: '-1' }
-        ]
-      },
-      {
-        id: 'merge-intervals', number: 56, title: 'Merge Intervals', difficulty: 'Medium', tags: ['Array', 'Sorting'],
-        mode: 'function', funcName: 'merge', paramNames: ['intervals'], orderInsensitive: false,
-        description: '<p>Given an array of <code class="lc-code-inline">intervals</code> where <code class="lc-code-inline">intervals[i] = [start_i, end_i]</code>, merge all overlapping intervals, and return an array of the non-overlapping intervals that cover all the intervals in the input.</p>',
-        examples: [
-          { input: 'intervals = [[1,3],[2,6],[8,10],[15,18]]', output: '[[1,6],[8,10],[15,18]]', explanation: 'Intervals [1,3] and [2,6] overlap and merge into [1,6].' },
-          { input: 'intervals = [[1,4],[4,5]]', output: '[[1,5]]', explanation: '' }
-        ],
-        constraints: ['1 <= len(intervals) <= 10^4', 'intervals[i].length == 2'],
-        hints: ['Sort intervals by their start time first.', 'Compare each interval\'s start with the end of the last merged interval.'],
-        editorial: { approach: 'Sort by start time, then linearly merge overlapping intervals into a result list.', timeComplexity: 'O(n log n)', spaceComplexity: 'O(n)' },
-        starterCode: 'class Solution:\n    def merge(self, intervals: List[List[int]]) -> List[List[int]]:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['[[1, 3], [2, 6], [8, 10], [15, 18]]'], expected: '[[1, 6], [8, 10], [15, 18]]' },
-          { inputs: ['[[1, 4], [4, 5]]'], expected: '[[1, 5]]' }
-        ],
-        hiddenCases: [
-          { inputs: ['[[1, 4], [0, 4]]'], expected: '[[0, 4]]' },
-          { inputs: ['[[1, 4], [2, 3]]'], expected: '[[1, 4]]' },
-          { inputs: ['[[1, 2]]'], expected: '[[1, 2]]' }
-        ]
-      },
-      {
-        id: 'group-anagrams', number: 49, title: 'Group Anagrams', difficulty: 'Medium', tags: ['Array', 'Hash Table', 'String'],
-        mode: 'function', funcName: 'groupAnagrams', paramNames: ['strs'], orderInsensitive: true,
-        description: '<p>Given an array of strings <code class="lc-code-inline">strs</code>, group the <strong>anagrams</strong> together. You can return the answer in <strong>any order</strong>.</p>',
-        examples: [
-          { input: 'strs = ["eat","tea","tan","ate","nat","bat"]', output: '[["bat"],["nat","tan"],["ate","eat","tea"]]', explanation: '' },
-          { input: 'strs = [""]', output: '[[""]]', explanation: '' }
-        ],
-        constraints: ['1 <= len(strs) <= 10^4', '0 <= len(strs[i]) <= 100'],
-        hints: ['Two strings are anagrams if their sorted tuple of characters is identical.', 'Use collections.defaultdict(list) keyed by tuple(sorted(s)).'],
-        editorial: { approach: 'Group strings in a defaultdict(list) using tuple(sorted(s)) as the hash key.', timeComplexity: 'O(n * k log k)', spaceComplexity: 'O(n * k)' },
-        starterCode: 'class Solution:\n    def groupAnagrams(self, strs: List[str]) -> List[List[str]]:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['["eat", "tea", "tan", "ate", "nat", "bat"]'], expected: '[["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]' },
-          { inputs: ['[""]'], expected: '[[""]]' }
-        ],
-        hiddenCases: [
-          { inputs: ['["a"]'], expected: '[["a"]]' },
-          { inputs: ['["ab", "ba", "cd"]'], expected: '[["ab", "ba"], ["cd"]]' },
-          { inputs: ['["", ""]'], expected: '[["", ""]]' }
-        ]
-      },
-      {
-        id: 'longest-substring', number: 3, title: 'Longest Substring Without Repeating Characters', difficulty: 'Medium', tags: ['Hash Table', 'String', 'Sliding Window'],
-        mode: 'function', funcName: 'lengthOfLongestSubstring', paramNames: ['s'], orderInsensitive: false,
-        description: '<p>Given a string <code class="lc-code-inline">s</code>, find the length of the <strong>longest substring</strong> without repeating characters.</p>',
-        examples: [
-          { input: 's = "abcabcbb"', output: '3', explanation: 'The answer is "abc", with the length of 3.' },
-          { input: 's = "bbbbb"', output: '1', explanation: 'The answer is "b", with the length of 1.' }
-        ],
-        constraints: ['0 <= len(s) <= 5 * 10^4'],
-        hints: ['Maintain a sliding window [left, right] with a dict mapping each char to its last seen index.'],
-        editorial: { approach: 'Expand right; if s[right] was seen at index >= left, advance left to seen[s[right]] + 1.', timeComplexity: 'O(n)', spaceComplexity: 'O(min(m, n))' },
-        starterCode: 'class Solution:\n    def lengthOfLongestSubstring(self, s: str) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['"abcabcbb"'], expected: '3' },
-          { inputs: ['"bbbbb"'], expected: '1' }
-        ],
-        hiddenCases: [
-          { inputs: ['"pwwkew"'], expected: '3' },
-          { inputs: ['""'], expected: '0' },
-          { inputs: ['"dvdf"'], expected: '3' }
-        ]
-      },
-      {
-        id: 'climbing-stairs', number: 70, title: 'Climbing Stairs', difficulty: 'Easy', tags: ['Math', 'Dynamic Programming'],
-        mode: 'function', funcName: 'climbStairs', paramNames: ['n'], orderInsensitive: false,
-        description: '<p>You are climbing a staircase. It takes <code class="lc-code-inline">n</code> steps to reach the top. Each time you can either climb <code class="lc-code-inline">1</code> or <code class="lc-code-inline">2</code> steps. In how many distinct ways can you climb to the top?</p>',
-        examples: [
-          { input: 'n = 2', output: '2', explanation: '1+1 or 2.' },
-          { input: 'n = 3', output: '3', explanation: '1+1+1, 1+2, or 2+1.' }
-        ],
-        constraints: ['1 <= n <= 45'],
-        hints: ['Ways(n) = Ways(n - 1) + Ways(n - 2).', 'Track only the last two Fibonacci numbers in O(1) space.'],
-        editorial: { approach: 'Iterative Fibonacci DP with two variables a, b = 1, 1.', timeComplexity: 'O(n)', spaceComplexity: 'O(1)' },
-        starterCode: 'class Solution:\n    def climbStairs(self, n: int) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['2'], expected: '2' },
-          { inputs: ['3'], expected: '3' }
-        ],
-        hiddenCases: [
-          { inputs: ['1'], expected: '1' },
-          { inputs: ['5'], expected: '8' },
-          { inputs: ['10'], expected: '89' }
-        ]
-      },
-      {
-        id: 'coin-change', number: 322, title: 'Coin Change', difficulty: 'Medium', tags: ['Array', 'Dynamic Programming', 'BFS'],
-        mode: 'function', funcName: 'coinChange', paramNames: ['coins', 'amount'], orderInsensitive: false,
-        description: '<p>You are given an integer array <code class="lc-code-inline">coins</code> representing coins of different denominations and an integer <code class="lc-code-inline">amount</code>. Return the <em>fewest number of coins</em> that you need to make up that amount. If that amount cannot be made up, return <code class="lc-code-inline">-1</code>.</p>',
-        examples: [
-          { input: 'coins = [1, 2, 5], amount = 11', output: '3', explanation: '11 = 5 + 5 + 1.' },
-          { input: 'coins = [2], amount = 3', output: '-1', explanation: '' }
-        ],
-        constraints: ['1 <= len(coins) <= 12', '0 <= amount <= 10^4'],
-        hints: ['Create dp = [float("inf")] * (amount + 1) with dp[0] = 0.'],
-        editorial: { approach: 'Bottom-up DP: for each a in 1..amount, dp[a] = min(dp[a], dp[a - c] + 1) for c <= a.', timeComplexity: 'O(amount * len(coins))', spaceComplexity: 'O(amount)' },
-        starterCode: 'class Solution:\n    def coinChange(self, coins: List[int], amount: int) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['[1, 2, 5]', '11'], expected: '3' },
-          { inputs: ['[2]', '3'], expected: '-1' }
-        ],
-        hiddenCases: [
-          { inputs: ['[1]', '0'], expected: '0' },
-          { inputs: ['[1, 3, 4]', '6'], expected: '2' },
-          { inputs: ['[2, 5, 10, 1]', '27'], expected: '4' }
-        ]
-      },
-      {
-        id: 'number-of-islands', number: 200, title: 'Number of Islands', difficulty: 'Medium', tags: ['Array', 'DFS', 'BFS', 'Matrix'],
-        mode: 'function', funcName: 'numIslands', paramNames: ['grid'], orderInsensitive: false,
-        description: '<p>Given an <code class="lc-code-inline">m x n</code> 2D binary grid <code class="lc-code-inline">grid</code> which represents a map of <code class="lc-code-inline">"1"</code>s (land) and <code class="lc-code-inline">"0"</code>s (water), return the number of islands.</p>',
-        examples: [
-          { input: 'grid = [["1","1","0"],["1","1","0"],["0","0","1"]]', output: '2', explanation: '' },
-          { input: 'grid = [["1","0","1"],["0","1","0"]]', output: '3', explanation: '' }
-        ],
-        constraints: ['1 <= m, n <= 300', 'grid[i][j] is "0" or "1".'],
-        hints: ['Iterate over every cell; when you find a "1", increment count and flood-fill (DFS/BFS) connected land to "0".'],
-        editorial: { approach: 'DFS/BFS flood fill marking visited land cells as "0".', timeComplexity: 'O(m * n)', spaceComplexity: 'O(m * n)' },
-        starterCode: 'class Solution:\n    def numIslands(self, grid: List[List[str]]) -> int:\n        # Write your Python 3 solution here\n        pass\n',
-        sampleCases: [
-          { inputs: ['[["1","1","0"],["1","1","0"],["0","0","1"]]'], expected: '2' },
-          { inputs: ['[["1","0","1"],["0","1","0"]]'], expected: '3' }
-        ],
-        hiddenCases: [
-          { inputs: ['[["0","0"],["0","0"]]'], expected: '0' },
-          { inputs: ['[["1","1"],["1","1"]]'], expected: '1' },
-          { inputs: ['[["1"]]'], expected: '1' }
-        ]
-      }
-    ];
+    const BUILTIN_PROBLEMS = [];
 
     // =========================================================================
     // 4. APPLICATION STATE & PERSISTENCE
@@ -804,6 +581,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function getCurrentProblem() {
       const all = getAllProblems();
+      if (!all.length) {
+        state.currentIdx = 0;
+        return null;
+      }
       if (state.currentIdx < 0 || state.currentIdx >= all.length) state.currentIdx = 0;
       return all[state.currentIdx];
     }
@@ -882,9 +663,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     }
 
     function loadEditorForProblem(p) {
-      const code = state.codeByProblem[p.id] !== undefined
-        ? state.codeByProblem[p.id]
-        : (p.starterCode || '# Write your Python 3 solution here\n');
+      const pid = p ? p.id : '__scratch__';
+      const code = state.codeByProblem[pid] !== undefined
+        ? state.codeByProblem[pid]
+        : (p ? (p.starterCode || '# Write your Python 3 solution here\n') : '# Python 3 Scratchpad — Import a readme.txt question to get started\n');
       setEditorCode(code);
       applyEditorFontSize();
     }
@@ -894,7 +676,8 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       if (fb) {
         fb.addEventListener('input', () => {
           const p = getCurrentProblem();
-          state.codeByProblem[p.id] = fb.value;
+          const pid = p ? p.id : '__scratch__';
+          state.codeByProblem[pid] = fb.value;
           saveState();
         });
       }
@@ -948,8 +731,9 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         monacoEditor.onDidChangeModelContent(() => {
           if (suppressEditorChange) return;
           const p = getCurrentProblem();
+          const pid = p ? p.id : '__scratch__';
           const val = monacoEditor.getValue();
-          state.codeByProblem[p.id] = val;
+          state.codeByProblem[pid] = val;
           if (fb) fb.value = val;
           saveState();
         });
@@ -1116,10 +900,12 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       const p = getCurrentProblem();
       const navTitle = document.getElementById('nav-current-title');
       const navDiff = document.getElementById('nav-current-diff');
-      if (navTitle) navTitle.textContent = `${p.number}. ${p.title}`;
+      if (navTitle) navTitle.textContent = p ? `${p.number}. ${p.title}` : 'No Questions Loaded';
       if (navDiff) {
-        navDiff.textContent = p.difficulty;
-        navDiff.className = `text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getDiffBadgeClass(p.difficulty)}`;
+        navDiff.textContent = p ? p.difficulty : 'Empty';
+        navDiff.className = p
+          ? `text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getDiffBadgeClass(p.difficulty)}`
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 bg-lc-elevated text-lc-muted border-lc-border';
       }
       const navGit = document.getElementById('nav-git-count');
       if (navGit) navGit.textContent = String(state.gitRepo.commits.length);
@@ -1260,6 +1046,26 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderDescription(p) {
       const el = document.getElementById('tab-description');
+      if (!p) {
+        el.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-lc-accent/15 border border-lc-accent/35 flex items-center justify-center text-lc-accent text-xl font-bold">Py</div>
+            <div class="space-y-1.5 max-w-sm">
+              <h2 class="text-base font-bold text-white">No Questions Loaded</h2>
+              <p class="text-xs text-lc-muted leading-relaxed">Your workspace starts clean. Import any <code class="lc-code-inline">readme.txt</code> question file (with sample &amp; masked hidden test cases) to begin coding in Python 3.</p>
+            </div>
+            <button id="btn-empty-open-import" class="px-4 py-2 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition">+ Import readme.txt</button>
+          </div>
+        `;
+        const emptyBtn = document.getElementById('btn-empty-open-import');
+        if (emptyBtn) {
+          emptyBtn.addEventListener('click', () => {
+            document.getElementById('import-backdrop').classList.remove('hidden');
+            document.getElementById('import-modal').classList.remove('hidden');
+          });
+        }
+        return;
+      }
       const isSolved = state.solvedIds.includes(p.id);
       const sampleCount = (p.sampleCases || []).length;
       const hiddenCount = (p.hiddenCases || []).length;
@@ -1337,6 +1143,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderHints(p) {
       const el = document.getElementById('tab-hints');
+      if (!p) {
+        el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">Import a question to view hints.</div>';
+        return;
+      }
       const hints = p.hints || [];
       el.innerHTML = hints.length ? hints.map((h, i) => `
         <details class="bg-lc-canvas border border-lc-border rounded-xl overflow-hidden">
@@ -1348,6 +1158,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderEditorial(p) {
       const el = document.getElementById('tab-editorial');
+      if (!p) {
+        el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">Import a question to view editorial notes.</div>';
+        return;
+      }
       const ed = p.editorial || { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: 'N/A', spaceComplexity: 'N/A' };
       el.innerHTML = `
         <div class="bg-lc-canvas border border-lc-border rounded-xl p-4 space-y-3">
@@ -1363,6 +1177,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderSubmissions(p) {
       const el = document.getElementById('tab-submissions');
+      if (!p) {
+        el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">No submissions yet. Import a question first.</div>';
+        return;
+      }
       const list = state.submissions[p.id] || [];
       if (!list.length) {
         el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">No Python 3 submissions yet for this problem.</div>';
@@ -1399,6 +1217,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     // 9. PERSISTENT CUSTOM TEST CASES & SAMPLE CASES
     // =========================================================================
     function getSampleCases(p) {
+      if (!p) return [];
       if (!state.sampleEdits[p.id]) {
         state.sampleEdits[p.id] = (p.sampleCases || []).map(tc => ({
           inputs: (tc.inputs || []).map(v => String(v)),
@@ -1412,15 +1231,18 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     }
 
     function getCustomCases(p) {
-      if (!state.customTestcases[p.id]) state.customTestcases[p.id] = [];
-      return state.customTestcases[p.id];
+      const pid = p ? p.id : '__scratch__';
+      if (!state.customTestcases[pid]) state.customTestcases[pid] = [];
+      return state.customTestcases[pid];
     }
 
     function renderTestcases(p) {
+      const pid = p ? p.id : '__scratch__';
       const samples = getSampleCases(p);
       const customs = getCustomCases(p);
-      let tab = state.activeTestcaseTab || { type: 'sample', index: 0 };
-      if (tab.type === 'custom' && tab.index >= customs.length) tab = { type: 'sample', index: 0 };
+      let tab = state.activeTestcaseTab || { type: samples.length ? 'sample' : 'custom', index: 0 };
+      if (tab.type === 'sample' && !samples.length) tab = { type: 'custom', index: 0 };
+      if (tab.type === 'custom' && tab.index >= customs.length) tab = samples.length ? { type: 'sample', index: 0 } : { type: 'custom', index: 0 };
       if (tab.type === 'sample' && tab.index >= samples.length) tab = { type: 'sample', index: 0 };
       state.activeTestcaseTab = tab;
 
@@ -1463,7 +1285,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         resetBtn.className = 'ml-auto px-2 py-1 text-[11px] text-lc-muted hover:text-lc-hard transition';
         resetBtn.textContent = 'Clear Custom';
         resetBtn.addEventListener('click', () => {
-          state.customTestcases[p.id] = [];
+          state.customTestcases[pid] = [];
           state.activeTestcaseTab = { type: 'sample', index: 0 };
           saveState();
           renderTestcases(p);
@@ -1473,10 +1295,14 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       }
 
       const inputsEl = document.getElementById('testcase-inputs');
+      if (!samples.length && !customs.length) {
+        inputsEl.innerHTML = '<div class="text-xs text-lc-muted py-4">No test cases loaded. Import a <code class="lc-code-inline">readme.txt</code> question or click <strong class="text-lc-accent">+ Add Custom Case</strong>.</div>';
+        return;
+      }
       const isCustom = tab.type === 'custom';
       const activeCase = isCustom ? customs[tab.index] : samples[tab.index];
-      const isStdin = p.mode === 'stdin';
-      const paramNames = (p.paramNames && p.paramNames.length) ? p.paramNames : ['input'];
+      const isStdin = !p || p.mode === 'stdin';
+      const paramNames = (p && p.paramNames && p.paramNames.length) ? p.paramNames : ['input'];
 
       inputsEl.innerHTML = '';
       if (isCustom) {
@@ -1559,7 +1385,20 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     // 10. RUN & SUBMIT PIPELINE (Pyodide Web Worker + 5s Timeout)
     // =========================================================================
     async function runOrSubmit(isSubmit, singleCustomIdx = null) {
-      const p = getCurrentProblem();
+      const rawP = getCurrentProblem();
+      if (isSubmit && !rawP) {
+        showToast('Import a question first to Submit, or use Run for scratchpad execution.', 'info');
+        return;
+      }
+      const p = rawP || {
+        id: '__scratch__',
+        title: 'Scratchpad',
+        mode: 'stdin',
+        funcName: 'solve',
+        paramNames: ['stdin'],
+        sampleCases: [{ inputs: [''], expected: '' }],
+        hiddenCases: []
+      };
       const code = getEditorCode();
       const btnRun = document.getElementById('btn-run');
       const btnSubmit = document.getElementById('btn-submit');
@@ -1590,8 +1429,8 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         };
       };
 
-      const samples = getSampleCases(p);
-      const customs = getCustomCases(p);
+      const samples = getSampleCases(rawP);
+      const customs = getCustomCases(rawP);
       let testCases = [];
       if (singleCustomIdx !== null) {
         testCases = [packCase(customs[singleCustomIdx], 'custom', `Custom ${singleCustomIdx + 1}`)];
@@ -1603,6 +1442,9 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         const sCases = samples.map((tc, i) => packCase(tc, 'sample', `Case ${i + 1}`));
         const cCases = customs.map((tc, i) => packCase(tc, 'custom', `Custom ${i + 1}`));
         testCases = [...sCases, ...cCases];
+        if (!testCases.length) {
+          testCases = [packCase({ inputs: [''], expected: '' }, 'custom', 'Scratchpad')];
+        }
       }
 
       try {
@@ -1770,9 +1612,11 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderCoach(p) {
       const box = document.getElementById('coach-messages');
-      const hist = state.coachHistory[p.id] || [];
+      const pid = p ? p.id : '__scratch__';
+      const title = p ? p.title : 'Python 3 Scratchpad';
+      const hist = state.coachHistory[pid] || [];
       if (!hist.length) {
-        box.innerHTML = `<div class="bg-lc-canvas border border-lc-border rounded-xl p-3.5 text-xs text-lc-muted">✦ Hi! I'm your Python 3 AI Coach for <strong class="text-white">${escapeHtml(p.title)}</strong>. Use <strong>Get Hint</strong>, <strong>Analyze Complexity</strong>, or <strong>Debug Failure</strong> below.</div>`;
+        box.innerHTML = `<div class="bg-lc-canvas border border-lc-border rounded-xl p-3.5 text-xs text-lc-muted">✦ Hi! I'm your Python 3 AI Coach for <strong class="text-white">${escapeHtml(title)}</strong>. Use <strong>Get Hint</strong>, <strong>Analyze Complexity</strong>, or <strong>Debug Failure</strong> below.</div>`;
         return;
       }
       box.innerHTML = hist.map(m => `
@@ -1782,11 +1626,12 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
     }
 
     async function askCoach(userText, action = 'chat') {
-      const p = getCurrentProblem();
+      const rawP = getCurrentProblem();
+      const p = rawP || { id: '__scratch__', title: 'Python 3 Scratchpad', difficulty: 'N/A', mode: 'stdin', constraints: [], hints: [], editorial: {} };
       if (!state.coachHistory[p.id]) state.coachHistory[p.id] = [];
       state.coachHistory[p.id].push({ role: 'user', text: userText });
       state.coachHistory[p.id].push({ role: 'ai', text: 'Thinking...' });
-      renderCoach(p);
+      renderCoach(rawP);
 
       const code = getEditorCode();
       const failureCtx = getLastFailureContext(p);
@@ -1804,7 +1649,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       } else {
         lastMsg.text = buildLocalCoachFallback(p, action, userText, failureCtx);
       }
-      renderCoach(p);
+      renderCoach(rawP);
     }
 
     // =========================================================================
@@ -1820,6 +1665,11 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
       const q = state.searchQuery.toLowerCase();
       listEl.innerHTML = '';
+
+      if (!all.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-lc-muted">No questions loaded yet. Use <strong class="text-lc-accent">Import readme.txt</strong> to add problems.</div>';
+        return;
+      }
 
       all.forEach((p, idx) => {
         if (state.sourceFilter === 'Custom' && !p.isCustom) return;
@@ -2708,6 +2558,12 @@ ${rawText.slice(0, 14000)}`;
       const [owner, repo] = parts;
 
       const p = getCurrentProblem();
+      if (!p) {
+        statusEl.className = 'rounded-xl p-4 text-xs border bg-lc-hard/10 border-lc-hard/30 text-lc-hard';
+        statusEl.textContent = 'Import a question before pushing a problem solution to GitHub.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
       const slug = slugify(p.title);
       const solPath = `solutions/${slug}.py`;
       const code = getEditorCode();
@@ -2852,12 +2708,14 @@ ${rawText.slice(0, 14000)}`;
 
       document.getElementById('btn-prev-problem').addEventListener('click', () => {
         const total = getAllProblems().length;
+        if (!total) return;
         state.currentIdx = (state.currentIdx - 1 + total) % total;
         state.activeTestcaseTab = { type: 'sample', index: 0 };
         renderAll();
       });
       document.getElementById('btn-next-problem').addEventListener('click', () => {
         const total = getAllProblems().length;
+        if (!total) return;
         state.currentIdx = (state.currentIdx + 1) % total;
         state.activeTestcaseTab = { type: 'sample', index: 0 };
         renderAll();
@@ -2891,10 +2749,11 @@ ${rawText.slice(0, 14000)}`;
       });
       document.getElementById('btn-reset-code').addEventListener('click', () => {
         const p = getCurrentProblem();
-        delete state.codeByProblem[p.id];
+        const pid = p ? p.id : '__scratch__';
+        delete state.codeByProblem[pid];
         saveState();
         loadEditorForProblem(p);
-        showToast('Reset to Python 3 starter code', 'info');
+        showToast(p ? 'Reset to Python 3 starter code' : 'Reset scratchpad', 'info');
       });
 
       // AI Coach
@@ -3035,6 +2894,10 @@ ${rawText.slice(0, 14000)}`;
       });
       document.getElementById('btn-manual-commit').addEventListener('click', () => {
         const p = getCurrentProblem();
+        if (!p) {
+          showToast('Import a question before committing a solution', 'error');
+          return;
+        }
         const code = getEditorCode();
         const lastSub = (state.submissions[p.id] && state.submissions[p.id][0]) || null;
         createGitCommit(p, {
