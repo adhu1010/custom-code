@@ -1872,6 +1872,8 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       const query = `Problem: ${p.title}\nConstraints: ${(p.constraints || []).join('; ')}\n\nCurrent Python 3 Code:\n\`\`\`python\n${code}\n\`\`\`\n\nLast Test Run Context:\n${failureCtx}\n\nRequest: ${userText}`;
 
       const resp = await callGeminiProxy({
+        task: 'coach',
+        thinkingLevel: 'medium',
         contents: [{ parts: [{ text: query }] }],
         systemInstruction: { parts: [{ text: sysPrompt }] }
       });
@@ -2358,6 +2360,7 @@ CONTENT:
 ${rawText.slice(0, 14000)}`;
 
       const resp = await callGeminiProxy({
+        task: 'parse',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -2848,6 +2851,7 @@ Strict requirements for BOTH problems:
    - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity") stored separately so the UI can keep them hidden unless explicitly revealed.`;
 
       const resp = await callGeminiProxy({
+        task: 'generate',
         thinkingLevel: 'high',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
@@ -2991,6 +2995,7 @@ USER QUESTION:
 ${promptText}`;
 
       const resp = await callGeminiProxy({
+        task: 'generate',
         thinkingLevel: 'high',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {

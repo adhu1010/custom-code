@@ -1,13 +1,39 @@
-const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
+export const MODEL_CHAINS = {
+  // High reasoning first for LeetCode generation & coaching, falling back to steadier Flash pools
+  generate: [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash'
+  ],
+  coach: [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash'
+  ],
+  // Ultra-fast Lite models first for text/README parsing
+  parse: [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash'
+  ]
+};
+
 const ALLOWED_THINKING_LEVELS = new Set(['low', 'medium', 'high', 'xhigh']);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function resolveThinkingLevel(requested) {
   const candidate = String(requested || process.env.GEMINI_THINKING_LEVEL || 'medium').toLowerCase().trim();
   return ALLOWED_THINKING_LEVELS.has(candidate) ? candidate : 'medium';
 }
 
-function buildPayload(body, thinkingLevel) {
+function resolveModelChain(task, explicitModel) {
+  const baseChain = MODEL_CHAINS[task] || MODEL_CHAINS.generate;
+  const override = explicitModel || process.env.GEMINI_MODEL || '';
+  if (!override) return [...baseChain];
+  return [override, ...baseChain.filter((m) => m !== override)];
+}
+
+function buildPayloadForModel(body, model, thinkingLevel) {
   const base = body?.payload && typeof body.payload === 'object'
     ? { ...body.payload }
     : {
@@ -17,40 +43,113 @@ function buildPayload(body, thinkingLevel) {
       };
 
   const existingGenConfig = base.generationConfig && typeof base.generationConfig === 'object'
-    ? base.generationConfig
-    : {};
-  const existingThinking = existingGenConfig.thinkingConfig && typeof existingGenConfig.thinkingConfig === 'object'
-    ? existingGenConfig.thinkingConfig
+    ? { ...base.generationConfig }
     : {};
 
-  base.generationConfig = {
-    ...existingGenConfig,
-    thinkingConfig: {
+  if (!model.includes('flash-lite')) {
+    const existingThinking = existingGenConfig.thinkingConfig && typeof existingGenConfig.thinkingConfig === 'object'
+      ? existingGenConfig.thinkingConfig
+      : {};
+    existingGenConfig.thinkingConfig = {
       thinkingLevel,
       ...existingThinking
-    }
-  };
-  return base;
-}
+    };
+  }
 
-async function callModel(model, apiKey, payload) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json().catch(() => ({}));
-  return { res, data };
+  if (Object.keys(existingGenConfig).length > 0) {
+    base.generationConfig = existingGenConfig;
+  }
+  return base;
 }
 
 function extractResponseText(data) {
   const parts = data?.candidates?.[0]?.content?.parts;
   if (!Array.isArray(parts)) return '';
-  const nonThought = parts.find(p => !p?.thought && typeof p?.text === 'string');
+  const nonThought = parts.find((p) => !p?.thought && typeof p?.text === 'string');
   if (nonThought) return nonThought.text;
-  const anyText = parts.find(p => typeof p?.text === 'string');
+  const anyText = parts.find((p) => typeof p?.text === 'string');
   return anyText ? anyText.text : '';
+}
+
+export async function callGeminiWithFallback({
+  apiKey,
+  task = 'generate',
+  body,
+  prompt,
+  responseSchema,
+  thinkingLevel,
+  model: explicitModel
+}) {
+  const models = resolveModelChain(task, explicitModel);
+  const resolvedThinking = resolveThinkingLevel(thinkingLevel);
+  const requestBody = body || {
+    contents: [{ parts: [{ text: String(prompt || '') }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      ...(responseSchema ? { responseSchema } : {})
+    }
+  };
+
+  let lastError = null;
+  let lastStatus = 503;
+  const attemptedModels = [];
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    attemptedModels.push(model);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const payload = buildPayloadForModel(requestBody, model, resolvedThinking);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 503 || res.status === 429) {
+        lastStatus = res.status;
+        lastError = new Error(data?.error?.message || `${model} unavailable (${res.status})`);
+        if (i < models.length - 1) {
+          const jitter = Math.floor(Math.random() * 500);
+          await sleep(1000 * (i + 1) + jitter);
+        }
+        continue;
+      }
+
+      if (!res.ok) {
+        const errMsg = data?.error?.message || `Gemini API returned HTTP ${res.status}`;
+        const err = new Error(errMsg);
+        err.status = res.status;
+        throw err;
+      }
+
+      return {
+        modelUsed: model,
+        thinkingLevel: model.includes('flash-lite') ? 'none' : resolvedThinking,
+        rateLimitedFallback: i > 0,
+        attemptedModels,
+        text: extractResponseText(data),
+        data
+      };
+    } catch (err) {
+      lastError = err;
+      if (err && typeof err.status === 'number' && err.status !== 503 && err.status !== 429) {
+        throw err;
+      }
+      if (i < models.length - 1) {
+        const jitter = Math.floor(Math.random() * 500);
+        await sleep(1000 * (i + 1) + jitter);
+      }
+    }
+  }
+
+  const finalErr = lastError || new Error('All fallback models are temporarily overloaded.');
+  finalErr.status = lastStatus;
+  finalErr.attemptedModels = attemptedModels;
+  throw finalErr;
 }
 
 export async function POST(request) {
@@ -75,50 +174,41 @@ export async function POST(request) {
     );
   }
 
-  const primaryModel = typeof body?.model === 'string' && body.model.trim()
+  const task = typeof body?.task === 'string' && MODEL_CHAINS[body.task]
+    ? body.task
+    : 'generate';
+  const explicitModel = typeof body?.model === 'string' && body.model.trim()
     ? body.model.trim()
-    : PRIMARY_MODEL;
-  const thinkingLevel = resolveThinkingLevel(body?.thinkingLevel);
-  const payload = buildPayload(body, thinkingLevel);
+    : '';
 
   try {
-    let usedModel = primaryModel;
-    let rateLimitedFallback = false;
-    let { res: upstream, data } = await callModel(usedModel, apiKey, payload);
-
-    if (upstream.status === 429 && usedModel !== FALLBACK_MODEL) {
-      usedModel = FALLBACK_MODEL;
-      rateLimitedFallback = true;
-      ({ res: upstream, data } = await callModel(usedModel, apiKey, payload));
-    }
-
-    if (!upstream.ok) {
-      const errMsg = data?.error?.message || `Gemini API returned HTTP ${upstream.status}`;
-      return Response.json(
-        {
-          fallback: true,
-          model: usedModel,
-          rateLimitedFallback,
-          error: errMsg,
-          status: upstream.status
-        },
-        { status: 200 }
-      );
-    }
+    const result = await callGeminiWithFallback({
+      apiKey,
+      task,
+      body,
+      thinkingLevel: body?.thinkingLevel,
+      model: explicitModel
+    });
 
     return Response.json({
       fallback: false,
-      model: usedModel,
-      thinkingLevel,
-      rateLimitedFallback,
-      text: extractResponseText(data),
-      data
+      model: result.modelUsed,
+      modelUsed: result.modelUsed,
+      task,
+      thinkingLevel: result.thinkingLevel,
+      rateLimitedFallback: result.rateLimitedFallback,
+      attemptedModels: result.attemptedModels,
+      text: result.text,
+      data: result.data
     });
   } catch (err) {
     return Response.json(
       {
         fallback: true,
-        error: err && err.message ? err.message : 'Upstream Gemini request failed.'
+        task,
+        status: err?.status || 503,
+        attemptedModels: err?.attemptedModels || [],
+        error: err && err.message ? err.message : 'All fallback models are temporarily overloaded.'
       },
       { status: 200 }
     );
