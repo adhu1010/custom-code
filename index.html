@@ -117,8 +117,14 @@
       </div>
     </div>
 
-    <!-- Right: Voice/Text Create, Import readme.txt, Auto-commit toggle, Git Repo -->
+    <!-- Right: Daily 2 OA, Voice/Text Create, Import readme.txt, Auto-commit toggle, Git Repo -->
     <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-daily-problems" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-xs font-semibold text-purple-300 transition active:scale-95" title="Auto-adds 2 new OA problems every day (1 Medium, 1 Hard) — click anytime for a new set">
+        <span>📅</span>
+        <span class="hidden sm:inline">Daily 2 OA</span>
+        <span class="sm:hidden">Daily</span>
+      </button>
+
       <button id="btn-open-creator" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs font-semibold text-sky-300 transition active:scale-95" title="Create question via Real-Time Voice Command or Text Input">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>
         <span class="hidden sm:inline">Voice / Text Create</span>
@@ -286,7 +292,10 @@
           <button data-source-filter="Custom" class="source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-lc-canvas text-lc-muted hover:text-white">Custom</button>
           <button data-source-filter="Built-in" class="source-filter-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-lc-canvas text-lc-muted hover:text-white">Built-in</button>
         </div>
-        <button id="btn-clear-custom" class="hidden text-[11px] text-lc-hard hover:underline">Clear Custom</button>
+        <div class="flex items-center gap-2.5">
+          <button id="btn-export-all-readmes" class="hidden text-[11px] text-sky-400 hover:underline">⬇ Export READMEs</button>
+          <button id="btn-clear-custom" class="hidden text-[11px] text-lc-hard hover:underline">Clear Custom</button>
+        </div>
       </div>
     </div>
 
@@ -669,6 +678,8 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       sourceFilter: 'All',
       searchQuery: '',
       coachHistory: {},
+      revealedSpoilers: {},
+      dailyGenerating: false,
       revealFailedHidden: false,
       lastOutcome: null,
       pyodideStatus: 'loading',
@@ -1166,14 +1177,19 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
             <div class="w-12 h-12 rounded-2xl bg-lc-accent/15 border border-lc-accent/35 flex items-center justify-center text-lc-accent text-xl font-bold">Py</div>
             <div class="space-y-1.5 max-w-sm">
               <h2 class="text-base font-bold text-white">No Questions Loaded</h2>
-              <p class="text-xs text-lc-muted leading-relaxed">Your workspace starts clean. Create a problem using real-time voice or text, or import a <code class="lc-code-inline">readme.txt</code> file.</p>
+              <p class="text-xs text-lc-muted leading-relaxed">Generate today's 2 OA problems (1 Medium &amp; 1 Hard), create one via voice/text, or import a <code class="lc-code-inline">readme.txt</code> file.</p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2">
+              <button id="btn-empty-daily" class="px-4 py-2 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-semibold text-purple-200 transition">📅 Today's 2 OA Problems</button>
               <button id="btn-empty-open-creator" class="px-4 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-xs font-semibold text-sky-200 transition">🎙️ Voice / Text Create</button>
               <button id="btn-empty-open-import" class="px-4 py-2 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition">+ Import readme.txt</button>
             </div>
           </div>
         `;
+        const emptyDailyBtn = document.getElementById('btn-empty-daily');
+        if (emptyDailyBtn) {
+          emptyDailyBtn.addEventListener('click', () => fetchDailyProblems({ dateKey: getTodayDateKey(), auto: false }));
+        }
         const emptyCreatorBtn = document.getElementById('btn-empty-open-creator');
         if (emptyCreatorBtn) {
           emptyCreatorBtn.addEventListener('click', () => openCreatorModal());
@@ -1198,15 +1214,20 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         <div class="space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <h1 class="text-lg font-bold text-white">${escapeHtml(formatProblemLabel(p))}</h1>
-            ${isSolved ? '<span class="text-xs font-semibold text-lc-easy shrink-0">✓ Solved</span>' : ''}
+            <div class="flex items-center gap-2 shrink-0">
+              ${isSolved ? '<span class="text-xs font-semibold text-lc-easy">✓ Solved</span>' : ''}
+              <button id="btn-download-problem-readme" class="px-2.5 py-1 rounded-lg bg-lc-elevated hover:bg-lc-panelHover border border-lc-border text-[11px] font-medium text-sky-300 transition" title="Download separate readme.txt with categorized evaluation test cases">⬇ readme.txt</button>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getDiffBadgeClass(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
             <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-300">${sampleCount} Sample</span>
             <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300">🔒 ${hiddenCount} Hidden</span>
             ${p.mode === 'stdin' ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">stdin/stdout</span>' : ''}
-            ${p.isCustom ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-lc-accent/15 text-lc-accent border border-lc-accent/30">CUSTOM</span>' : ''}
-            ${(p.tags || []).map(t => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-lc-canvas border border-lc-border text-lc-muted">${escapeHtml(t)}</span>`).join('')}
+            ${p.strictJudge ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">Strict OA</span>' : ''}
+            ${p.dailyDate ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-200 border border-purple-500/25">Daily ${escapeHtml(p.dailyDate)}</span>` : ''}
+            ${p.isCustom && !p.dailyDate ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-lc-accent/15 text-lc-accent border border-lc-accent/30">CUSTOM</span>' : ''}
+            ${p.noSpoilers ? '' : (p.tags || []).map(t => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-lc-canvas border border-lc-border text-lc-muted">${escapeHtml(t)}</span>`).join('')}
           </div>
           <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#131722] border border-cyan-500/20 text-[11px] font-mono">
             <span class="text-[10px] uppercase font-bold text-cyan-400 shrink-0">Signature</span>
@@ -1260,12 +1281,34 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           </details>
         ` : ''}
       `;
+      const dlReadmeBtn = document.getElementById('btn-download-problem-readme');
+      if (dlReadmeBtn) {
+        dlReadmeBtn.addEventListener('click', () => downloadProblemReadme(p));
+      }
     }
 
     function renderHints(p) {
       const el = document.getElementById('tab-hints');
       if (!p) {
         el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">Import a question to view hints.</div>';
+        return;
+      }
+      const unlocked = state.revealedSpoilers[p.id] && state.revealedSpoilers[p.id].hints;
+      if (p.noSpoilers && !unlocked) {
+        el.innerHTML = `
+          <div class="bg-lc-canvas border border-purple-500/25 rounded-xl p-5 text-center space-y-3">
+            <div class="text-xs font-semibold text-purple-300">Zero Spoilers Mode Active</div>
+            <p class="text-xs text-lc-muted leading-relaxed">Pattern tags, topic names, and hints are hidden for OA practice unless you explicitly ask to view them.</p>
+            <button id="btn-reveal-hints" class="px-3.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-xs font-semibold text-purple-200 transition">Reveal Hints (Spoiler)</button>
+          </div>
+        `;
+        const btn = document.getElementById('btn-reveal-hints');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            state.revealedSpoilers[p.id] = { ...(state.revealedSpoilers[p.id] || {}), hints: true };
+            renderHints(p);
+          });
+        }
         return;
       }
       const hints = p.hints || [];
@@ -1283,10 +1326,29 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         el.innerHTML = '<div class="text-xs text-lc-muted text-center py-8">Import a question to view editorial notes.</div>';
         return;
       }
+      const unlocked = state.revealedSpoilers[p.id] && state.revealedSpoilers[p.id].editorial;
+      if (p.noSpoilers && !unlocked) {
+        el.innerHTML = `
+          <div class="bg-lc-canvas border border-purple-500/25 rounded-xl p-5 text-center space-y-3">
+            <div class="text-xs font-semibold text-purple-300">Zero Spoilers Mode Active</div>
+            <p class="text-xs text-lc-muted leading-relaxed">Pattern names, approach notes, and complexity notes are hidden unless you explicitly choose to reveal them.</p>
+            <button id="btn-reveal-editorial" class="px-3.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-xs font-semibold text-purple-200 transition">Reveal Approach &amp; Tags (Spoiler)</button>
+          </div>
+        `;
+        const btn = document.getElementById('btn-reveal-editorial');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            state.revealedSpoilers[p.id] = { ...(state.revealedSpoilers[p.id] || {}), editorial: true };
+            renderEditorial(p);
+          });
+        }
+        return;
+      }
       const ed = p.editorial || { approach: 'Use the AI Coach tab for a tailored Python 3 walkthrough.', timeComplexity: 'N/A', spaceComplexity: 'N/A' };
       el.innerHTML = `
         <div class="bg-lc-canvas border border-lc-border rounded-xl p-4 space-y-3">
           <h3 class="text-sm font-bold text-white">Python 3 Editorial</h3>
+          ${(p.tags && p.tags.length) ? `<div class="flex flex-wrap gap-1.5">${p.tags.map(t => `<span class="text-[10px] px-2 py-0.5 rounded-full bg-lc-elevated border border-lc-border text-lc-accent">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
           <p class="text-xs text-lc-text/90 leading-relaxed">${escapeHtml(ed.approach)}</p>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-lc-border text-xs font-mono">
             <div><span class="text-lc-muted block text-[10px]">TIME COMPLEXITY</span><span class="text-lc-accent">${escapeHtml(ed.timeComplexity)}</span></div>
@@ -1628,6 +1690,57 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
     function renderTestResults(p, outcome, isSubmit) {
       const pill = document.getElementById('console-status-pill');
+      const results = outcome.results || [];
+
+      // Strict Code Judge Mode (Infosys SP/DSE & OA style) on Submit
+      if (isSubmit && p && p.strictJudge) {
+        const container = document.getElementById('console-result');
+        if (outcome.status === 'Accepted' && !outcome.compileError) {
+          pill.textContent = 'Accepted';
+          pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-lc-easy/15 text-lc-easy';
+          pill.classList.remove('hidden');
+          container.innerHTML = `
+            <div class="bg-lc-easy/10 border border-lc-easy/35 rounded-xl p-4 font-mono text-xs text-lc-easy font-bold">
+              Verdict: Accepted (${results.length}/${results.length} test cases passed)
+            </div>
+          `;
+          return;
+        }
+
+        const verdictLabel = outcome.status === 'Time Limit Exceeded'
+          ? 'Time Limit Exceeded'
+          : (outcome.compileError || outcome.status === 'Runtime Error' || outcome.status === 'SyntaxError'
+              ? 'Runtime Error'
+              : 'Wrong Answer');
+        pill.textContent = verdictLabel;
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-lc-hard/15 text-lc-hard';
+        pill.classList.remove('hidden');
+
+        const firstFail = results.find(r => !r.passed) || null;
+        const firstCase = firstFail || (results[0] || {
+          inputs: (getSampleCases(p)[0] && getSampleCases(p)[0].inputs) || [''],
+          expected: (getSampleCases(p)[0] && getSampleCases(p)[0].expected) || ''
+        });
+        const inputStr = p.mode === 'stdin'
+          ? String((firstCase.inputs || [''])[0] ?? '')
+          : (p.paramNames || []).map((nm, i) => `${nm} = ${(firstCase.inputs || [])[i] ?? ''}`).join(', ');
+        const yourOut = outcome.compileError
+          ? outcome.compileError
+          : (firstFail && firstFail.error ? firstFail.error : (firstFail ? firstFail.actual : verdictLabel));
+
+        container.innerHTML = `
+          <div class="bg-lc-hard/10 border border-lc-hard/35 rounded-xl p-4 space-y-2.5 font-mono text-xs">
+            <div class="font-bold text-lc-hard">${escapeHtml(verdictLabel)}</div>
+            <div class="space-y-1.5 text-[11px]">
+              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Input:</span> <span class="text-white">${escapeHtml(inputStr)}</span></div>
+              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Expected Output:</span> <span class="text-lc-easy">${escapeHtml(firstCase.expected || '')}</span></div>
+              <div class="whitespace-pre-wrap"><span class="text-lc-muted">Your Output:</span> <span class="text-red-200">${escapeHtml(yourOut)}</span></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       if (outcome.compileError) {
         renderErrorResult(outcome.status || 'SyntaxError', outcome.compileError);
         return;
@@ -1637,7 +1750,6 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       pill.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${isAcc ? 'bg-lc-easy/15 text-lc-easy' : 'bg-lc-hard/15 text-lc-hard'}`;
       pill.classList.remove('hidden');
 
-      const results = outcome.results || [];
       const passedCount = results.filter(r => r.passed).length;
       const hasFailedHidden = results.some(r => r.category === 'hidden' && !r.passed);
 
@@ -1781,8 +1893,10 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
       const listEl = document.getElementById('drawer-list');
       const subEl = document.getElementById('drawer-subtitle');
       const clearBtn = document.getElementById('btn-clear-custom');
+      const exportAllBtn = document.getElementById('btn-export-all-readmes');
       if (subEl) subEl.textContent = `${state.customProblems.length} Custom • ${BUILTIN_PROBLEMS.length} Built-in`;
       if (clearBtn) clearBtn.classList.toggle('hidden', state.customProblems.length === 0);
+      if (exportAllBtn) exportAllBtn.classList.toggle('hidden', all.length === 0);
 
       const q = state.searchQuery.toLowerCase();
       listEl.innerHTML = '';
@@ -2536,9 +2650,11 @@ ${rawText.slice(0, 14000)}`;
             explanation: c.explanation ? String(c.explanation) : ''
           }))
         : [{ inputs: [''], expected: '', explanation: '' }];
-      const hCases = (item.hiddenCases || []).map(c => ({
+      const hCases = (item.hiddenCases || []).map((c, idx) => ({
         inputs: (c.inputs || ['']).map(cleanLiteral),
-        expected: String(c.expected ?? '')
+        expected: String(c.expected ?? ''),
+        categoryName: c.categoryName || '',
+        label: c.label || `Test ${idx + 1}`
       }));
 
       const starter = item.starterCode
@@ -2554,13 +2670,17 @@ ${rawText.slice(0, 14000)}`;
       }));
 
       const problemObj = {
-        id: `custom-${Date.now()}-gen`,
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         number: '',
         title: item.title || 'Custom Python 3 Problem',
         difficulty: diff,
         mode: isStdin ? 'stdin' : 'function',
         isCustom: true,
-        tags: (item.tags && item.tags.length) ? item.tags : ['Custom', sourceTag],
+        isDaily: Boolean(item.isDaily),
+        dailyDate: item.dailyDate || '',
+        noSpoilers: Boolean(item.noSpoilers),
+        strictJudge: Boolean(item.strictJudge),
+        tags: (item.tags && item.tags.length) ? item.tags : (item.noSpoilers ? [] : ['Custom', sourceTag]),
         funcName: fn,
         paramNames: pNames,
         orderInsensitive: Boolean(item.orderInsensitive),
@@ -2572,7 +2692,7 @@ ${rawText.slice(0, 14000)}`;
         hints: Array.isArray(item.hints) && item.hints.length
           ? item.hints
           : ['Break down the problem using the sample inputs and outputs.', 'Check edge cases such as empty inputs or single elements.'],
-        editorial: item.editorial || { approach: 'Analyze sample constraints and choose an optimal Python 3 data structure.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
+        editorial: item.editorial || { approach: 'Analyze sample constraints and choose an optimal Python 3 data structure.', timeComplexity: 'O(N log N)', spaceComplexity: 'O(N)' },
         starterCode: starter,
         sampleCases: sCases.map(c => ({ inputs: c.inputs, expected: c.expected })),
         hiddenCases: hCases
@@ -2582,54 +2702,270 @@ ${rawText.slice(0, 14000)}`;
     }
 
     function problemToReadmeText(p, maskHidden = false) {
+      const divider = '================================================================================';
+      const plainDesc = String(p.description || '')
+        .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .trim();
+
+      const sigLine = p.mode === 'stdin'
+        ? '  Standard I/O (reads from sys.stdin, prints to stdout)'
+        : `  def ${p.funcName || 'solve'}(${(p.paramNames || []).join(', ')}):`;
+
       const lines = [
-        `# Problem 1: ${p.title}`,
-        `Difficulty: ${p.difficulty}`,
-        `Mode: ${p.mode}`,
-        ...(p.mode === 'function' ? [`Function: ${p.funcName}`] : []),
-        `Tags: ${(p.tags || []).join(', ')}`,
+        divider,
+        `PROBLEM: ${String(p.title || '').toUpperCase()} (${String(p.difficulty || 'Medium').toUpperCase()})`,
+        divider,
+        'Target Language: Python 3',
         '',
-        p.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+        '1. PROBLEM STATEMENT',
+        '--------------------',
+        plainDesc,
         '',
-        'Starter Code:',
-        '```python',
-        p.starterCode.trimEnd(),
-        '```',
+        '2. INPUT / OUTPUT FORMAT',
+        '------------------------',
+        'Function Signature:',
+        sigLine,
         '',
-        'Sample Test Cases:'
+        '3. CONSTRAINTS',
+        '--------------',
+        ...((p.constraints && p.constraints.length) ? p.constraints.map(c => `  - ${c}`) : ['  - 1 <= N <= 10^5']),
+        '',
+        '4. SAMPLE INPUT & OUTPUT',
+        '------------------------'
       ];
+
       (p.examples || []).forEach((ex, i) => {
-        lines.push(`Example ${i + 1}:`);
+        lines.push(`Sample ${i + 1}:`);
+        lines.push('  Input:');
         if (p.mode === 'stdin') {
-          lines.push('Input:', ex.input, 'Output:', ex.output);
+          String(ex.input || '').split('\n').forEach(l => lines.push(`    ${l}`));
         } else {
-          lines.push(`Input: ${ex.input}`, `Output: ${ex.output}`);
+          const parsed = parseParamValuePairs(ex.input);
+          parsed.names.forEach((nm, idx) => lines.push(`    ${nm} = ${parsed.values[idx] ?? ''}`));
         }
-        if (ex.explanation) lines.push(`Explanation: ${ex.explanation}`);
+        lines.push('  Output:');
+        lines.push(`    ${ex.output || ''}`);
+        if (ex.explanation) {
+          lines.push('  Explanation:');
+          lines.push(`    ${ex.explanation}`);
+        }
         lines.push('');
       });
 
       if (maskHidden) {
-        lines.push('[Hidden Test Cases Masked]', '');
-      } else if (p.hiddenCases && p.hiddenCases.length) {
-        lines.push('Hidden Test Cases:');
-        p.hiddenCases.forEach((hc, i) => {
-          lines.push(`Hidden Case ${i + 1}:`);
-          if (p.mode === 'stdin') {
-            lines.push('Input:', hc.inputs[0] || '', 'Output:', hc.expected || '');
-          } else {
-            const inStr = (hc.inputs || []).map((v, idx) => `${(p.paramNames || [])[idx] || 'arg'} = ${v}`).join(', ');
-            lines.push(`Input: ${inStr}`, `Output: ${hc.expected || ''}`);
-          }
-          lines.push('');
+        lines.push('[Hidden / Evaluation Test Cases Masked]');
+      } else {
+        lines.push('5. EVALUATION TEST CASES (BY CATEGORY)', '--------------------------------------');
+        const grouped = {};
+        (p.hiddenCases || []).forEach((hc, idx) => {
+          const cat = hc.categoryName || (idx === 0 ? 'Category A: Basic & Typical Cases' : (idx < 3 ? 'Category B: Edge & Boundary Cases' : (idx < 5 ? 'Category C: Tie-Breaking & Constraint Traps' : 'Category D: Stress / Complexity Cases')));
+          if (!grouped[cat]) grouped[cat] = [];
+          grouped[cat].push({ hc, idx });
+        });
+        Object.entries(grouped).forEach(([cat, items]) => {
+          lines.push(`[${cat}]`);
+          items.forEach(({ hc, idx }) => {
+            lines.push(`  Test ${idx + 1} (${hc.label || 'Case'}):`);
+            if (p.mode === 'stdin') {
+              lines.push('    Input:');
+              String((hc.inputs && hc.inputs[0]) || '').split('\n').forEach(l => lines.push(`      ${l}`));
+              lines.push(`    Expected Output: ${hc.expected || ''}`);
+            } else {
+              const inStr = (hc.inputs || []).map((v, i) => `${(p.paramNames || [])[i] || 'arg'} = ${v}`).join(', ');
+              lines.push(`    ${inStr}`);
+              lines.push(`    Expected Output: ${hc.expected || ''}`);
+            }
+            lines.push('');
+          });
         });
       }
 
-      if (p.constraints && p.constraints.length) {
-        lines.push('Constraints:');
-        p.constraints.forEach(c => lines.push(`- ${c}`));
+      lines.push(divider);
+      return lines.join('\n').trim() + '\n';
+    }
+
+    function downloadProblemReadme(p) {
+      if (!p) return;
+      const content = problemToReadmeText(p, false);
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slugify(p.title)}-readme.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${slugify(p.title)}-readme.txt`, 'success');
+    }
+
+    function exportAllProblemReadmes() {
+      const all = getAllProblems();
+      if (!all.length) {
+        showToast('No questions to export', 'info');
+        return;
       }
-      return lines.join('\n').trim();
+      all.forEach((p, idx) => {
+        setTimeout(() => downloadProblemReadme(p), idx * 180);
+      });
+    }
+
+    function getTodayDateKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    async function generateDailyOASet(existingTitles = [], dateKey = getTodayDateKey()) {
+      const avoidList = existingTitles.slice(0, 25).join('; ');
+      const prompt = `You are a senior competitive programming problem setter (Infosys SP/DSE and AI/SWE Online Assessment style).
+Generate a NEW set of EXACTLY 2 narrative-driven, multi-pattern DSA coding problems for ${dateKey}:
+- Problem 1: Difficulty MUST be "Medium"
+- Problem 2: Difficulty MUST be "Hard"
+
+Strict requirements for BOTH problems:
+1. Combine 2-3 algorithmic patterns and multiple constraints inside realistic engineering or real-world scenarios (distributed systems, telemetry, scheduling, resource allocation, graph routing, caching, etc.).
+2. Do NOT repeat any of these existing problem titles: ${avoidList || 'None'}.
+3. Exact LeetCode style:
+   - Clear Problem Statement with exact inputs, rules, strict tie-breaking conditions, and return value.
+   - ZERO spoilers in title, description, or tags: NEVER mention algorithm/pattern names or hints in the description, and return "tags": [] (empty array).
+   - Large bounds in constraints (e.g. 1 <= N <= 10^5 or 2 * 10^5, values up to 10^9) requiring optimal O(N log N) or O(N) Python 3 solutions.
+   - Typed Python 3 Function Signature inside class Solution (e.g. def schedule_jobs(self, ...) -> ...:).
+   - "sampleCases": 2 verified cases (Example 1 & Example 2) with exact positional Python literal strings in "inputs" (NO "param =" prefixes), exact "expected" string, and step-by-step "explanation".
+   - "hiddenCases": 6-8 thoroughly verified test cases covering:
+     * "Category A: Basic & Typical Cases"
+     * "Category B: Edge & Boundary Cases" (minimum bounds, single element, zero/negative values)
+     * "Category C: Tie-Breaking & Constraint Traps" (duplicates, equal distances/costs, lexicographical tie-breaks)
+     * "Category D: Stress / Complexity Cases" (large tricky deterministic array/graph inputs).
+   - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity") stored separately so the UI can keep them hidden unless explicitly revealed.`;
+
+      const resp = await callGeminiProxy({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                difficulty: { type: 'STRING' },
+                mode: { type: 'STRING' },
+                funcName: { type: 'STRING' },
+                paramNames: { type: 'ARRAY', items: { type: 'STRING' } },
+                orderInsensitive: { type: 'BOOLEAN' },
+                description: { type: 'STRING' },
+                starterCode: { type: 'STRING' },
+                constraints: { type: 'ARRAY', items: { type: 'STRING' } },
+                hints: { type: 'ARRAY', items: { type: 'STRING' } },
+                editorial: {
+                  type: 'OBJECT',
+                  properties: {
+                    approach: { type: 'STRING' },
+                    timeComplexity: { type: 'STRING' },
+                    spaceComplexity: { type: 'STRING' }
+                  }
+                },
+                sampleCases: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      inputs: { type: 'ARRAY', items: { type: 'STRING' } },
+                      expected: { type: 'STRING' },
+                      explanation: { type: 'STRING' }
+                    },
+                    required: ['inputs', 'expected', 'explanation']
+                  }
+                },
+                hiddenCases: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      categoryName: { type: 'STRING' },
+                      label: { type: 'STRING' },
+                      inputs: { type: 'ARRAY', items: { type: 'STRING' } },
+                      expected: { type: 'STRING' }
+                    },
+                    required: ['inputs', 'expected']
+                  }
+                }
+              },
+              required: ['title', 'difficulty', 'funcName', 'paramNames', 'description', 'starterCode', 'constraints', 'sampleCases', 'hiddenCases']
+            }
+          }
+        }
+      });
+
+      if (resp.fallback || !resp.text) {
+        throw new Error(resp.reason || resp.error || 'Gemini AI unavailable for daily OA generation');
+      }
+      const arr = JSON.parse(resp.text);
+      if (!Array.isArray(arr) || arr.length === 0) {
+        throw new Error('Daily OA generator returned an empty problem set');
+      }
+      return arr.slice(0, 2).map((item, idx) => normalizeGeneratedProblem({
+        ...item,
+        difficulty: idx === 0 ? 'Medium' : 'Hard',
+        mode: 'function',
+        tags: [],
+        isDaily: true,
+        dailyDate: dateKey,
+        noSpoilers: true,
+        strictJudge: true
+      }, item.title || '', 'Daily OA'));
+    }
+
+    async function fetchDailyProblems({ dateKey = getTodayDateKey(), auto = false } = {}) {
+      if (state.dailyGenerating) return;
+      state.dailyGenerating = true;
+      const btn = document.getElementById('btn-daily-problems');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+      }
+      if (!auto) showToast('Generating 2 new OA problems (Medium + Hard)...', 'info');
+
+      try {
+        const hadNone = getAllProblems().length === 0;
+        const existingTitles = state.customProblems.map(p => p.title);
+        const generated = await generateDailyOASet(existingTitles, dateKey);
+        state.customProblems = [...generated, ...state.customProblems];
+        if (hadNone || !auto) {
+          state.currentIdx = 0;
+          state.activeTestcaseTab = { type: 'sample', index: 0 };
+        }
+        saveState();
+        renderAll();
+        showToast(`Added ${generated.length} Daily OA problems (${dateKey})!`, 'success');
+      } catch (err) {
+        if (!auto) {
+          showToast(err && err.message ? err.message : 'Failed to generate daily problems', 'error');
+        }
+      } finally {
+        state.dailyGenerating = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-60');
+        }
+      }
+    }
+
+    function ensureDailyProblems() {
+      const today = getTodayDateKey();
+      const alreadyHasToday = state.customProblems.some(p => p.dailyDate === today);
+      if (!alreadyHasToday) {
+        fetchDailyProblems({ dateKey: today, auto: true });
+      }
     }
 
     async function generateQuestionWithAI(promptText, opts = {}) {
@@ -3372,6 +3708,10 @@ ${promptText}`;
         renderAll();
         showToast('Cleared all custom problems', 'info');
       });
+      document.getElementById('btn-export-all-readmes').addEventListener('click', exportAllProblemReadmes);
+      document.getElementById('btn-daily-problems').addEventListener('click', () => {
+        fetchDailyProblems({ dateKey: getTodayDateKey(), auto: false });
+      });
 
       // Import Modal
       const openImport = () => {
@@ -3484,6 +3824,9 @@ ${promptText}`;
       });
       document.getElementById('btn-creator-add').addEventListener('click', addGeneratedQuestionToWorkspace);
       document.getElementById('btn-creator-to-readme').addEventListener('click', openGeneratedInImporter);
+
+      // Automatically add today's 2 Daily OA problems (1 Medium, 1 Hard) once per day
+      ensureDailyProblems();
 
       // Git Modal
       document.getElementById('btn-open-git').addEventListener('click', () => openGitModal('repo'));
