@@ -71,6 +71,8 @@ function extractResponseText(data) {
   return anyText ? anyText.text : '';
 }
 
+const PER_MODEL_TIMEOUT_MS = 22000;
+
 export async function callGeminiWithFallback({
   apiKey,
   task = 'generate',
@@ -98,13 +100,15 @@ export async function callGeminiWithFallback({
     const model = models[i];
     attemptedModels.push(model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const payload = buildPayloadForModel(requestBody, model, resolvedThinking);
+    const modelThinking = i > 0 && resolvedThinking === 'high' ? 'medium' : resolvedThinking;
+    const payload = buildPayloadForModel(requestBody, model, modelThinking);
 
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(PER_MODEL_TIMEOUT_MS)
       });
 
       const data = await res.json().catch(() => ({}));
@@ -113,8 +117,8 @@ export async function callGeminiWithFallback({
         lastStatus = res.status;
         lastError = new Error(data?.error?.message || `${model} unavailable (${res.status})`);
         if (i < models.length - 1) {
-          const jitter = Math.floor(Math.random() * 500);
-          await sleep(1000 * (i + 1) + jitter);
+          const jitter = Math.floor(Math.random() * 400);
+          await sleep(600 * (i + 1) + jitter);
         }
         continue;
       }
@@ -128,7 +132,7 @@ export async function callGeminiWithFallback({
 
       return {
         modelUsed: model,
-        thinkingLevel: model.includes('flash-lite') ? 'none' : resolvedThinking,
+        thinkingLevel: model.includes('flash-lite') ? 'none' : modelThinking,
         rateLimitedFallback: i > 0,
         attemptedModels,
         text: extractResponseText(data),
@@ -140,8 +144,8 @@ export async function callGeminiWithFallback({
         throw err;
       }
       if (i < models.length - 1) {
-        const jitter = Math.floor(Math.random() * 500);
-        await sleep(1000 * (i + 1) + jitter);
+        const jitter = Math.floor(Math.random() * 400);
+        await sleep(600 * (i + 1) + jitter);
       }
     }
   }

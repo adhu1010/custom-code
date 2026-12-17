@@ -1180,7 +1180,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
               <p class="text-xs text-lc-muted leading-relaxed">Generate today's 2 OA problems (1 Medium &amp; 1 Hard), create one via voice/text, or import a <code class="lc-code-inline">readme.txt</code> file.</p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2">
-              <button id="btn-empty-daily" class="px-4 py-2 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-semibold text-purple-200 transition">📅 Today's 2 OA Problems</button>
+              <button id="btn-empty-daily" ${state.dailyGenerating ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-xs font-semibold text-purple-200 transition ${state.dailyGenerating ? 'opacity-60 cursor-wait' : ''}">${state.dailyGenerating ? "⏳ Generating Today's 2 OA..." : "📅 Today's 2 OA Problems"}</button>
               <button id="btn-empty-open-creator" class="px-4 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-xs font-semibold text-sky-200 transition">🎙️ Voice / Text Create</button>
               <button id="btn-empty-open-import" class="px-4 py-2 rounded-lg bg-lc-accent hover:bg-lc-accentHover text-xs font-semibold text-black transition">+ Import readme.txt</button>
             </div>
@@ -2827,86 +2827,82 @@ ${rawText.slice(0, 14000)}`;
       return `${y}-${m}-${day}`;
     }
 
-    async function generateDailyOASet(existingTitles = [], dateKey = getTodayDateKey()) {
+    async function generateOneDailyOAProblem(difficulty, existingTitles = [], dateKey = getTodayDateKey(), scenarioHint = 'distributed systems or scheduling') {
       const avoidList = existingTitles.slice(0, 25).join('; ');
       const prompt = `You are a senior competitive programming problem setter (Infosys SP/DSE and AI/SWE Online Assessment style).
-Generate a NEW set of EXACTLY 2 narrative-driven, multi-pattern DSA coding problems for ${dateKey}:
-- Problem 1: Difficulty MUST be "Medium"
-- Problem 2: Difficulty MUST be "Hard"
+Generate EXACTLY 1 narrative-driven, multi-pattern DSA coding problem for ${dateKey} with difficulty "${difficulty}".
+Scenario theme: ${scenarioHint}.
 
-Strict requirements for BOTH problems:
-1. Combine 2-3 algorithmic patterns and multiple constraints inside realistic engineering or real-world scenarios (distributed systems, telemetry, scheduling, resource allocation, graph routing, caching, etc.).
-2. Do NOT repeat any of these existing problem titles: ${avoidList || 'None'}.
+Strict requirements:
+1. Combine 2-3 algorithmic patterns and multiple constraints inside a realistic engineering scenario.
+2. Do NOT repeat any of these titles: ${avoidList || 'None'}.
 3. Exact LeetCode style:
    - Clear Problem Statement with exact inputs, rules, strict tie-breaking conditions, and return value.
-   - ZERO spoilers in title, description, or tags: NEVER mention algorithm/pattern names or hints in the description, and return "tags": [] (empty array).
-   - Large bounds in constraints (e.g. 1 <= N <= 10^5 or 2 * 10^5, values up to 10^9) requiring optimal O(N log N) or O(N) Python 3 solutions.
-   - Typed Python 3 Function Signature inside class Solution (e.g. def schedule_jobs(self, ...) -> ...:).
+   - ZERO spoilers in title, description, or tags: NEVER mention algorithm/pattern names or hints in the description, and return "tags": [].
+   - Large bounds in constraints (e.g. 1 <= N <= 10^5 or 2 * 10^5, values up to 10^9) requiring O(N log N) or O(N) Python 3 solutions.
+   - Typed Python 3 Function Signature inside class Solution.
    - "sampleCases": 2 verified cases (Example 1 & Example 2) with exact positional Python literal strings in "inputs" (NO "param =" prefixes), exact "expected" string, and step-by-step "explanation".
-   - "hiddenCases": 6-8 thoroughly verified test cases covering:
+   - "hiddenCases": 5 compact, verified test cases (each input array <= 15 elements so execution stays fast) covering:
      * "Category A: Basic & Typical Cases"
      * "Category B: Edge & Boundary Cases" (minimum bounds, single element, zero/negative values)
-     * "Category C: Tie-Breaking & Constraint Traps" (duplicates, equal distances/costs, lexicographical tie-breaks)
-     * "Category D: Stress / Complexity Cases" (large tricky deterministic array/graph inputs).
-   - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity") stored separately so the UI can keep them hidden unless explicitly revealed.`;
+     * "Category C: Tie-Breaking & Constraint Traps" (duplicates, equal costs, lexicographical tie-breaks)
+     * "Category D: Stress / Complexity Cases" (tricky overlapping / duplicate-heavy cases).
+   - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity").`;
 
       const resp = await callGeminiProxy({
         task: 'generate',
-        thinkingLevel: 'high',
+        thinkingLevel: 'medium',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                title: { type: 'STRING' },
-                difficulty: { type: 'STRING' },
-                mode: { type: 'STRING' },
-                funcName: { type: 'STRING' },
-                paramNames: { type: 'ARRAY', items: { type: 'STRING' } },
-                orderInsensitive: { type: 'BOOLEAN' },
-                description: { type: 'STRING' },
-                starterCode: { type: 'STRING' },
-                constraints: { type: 'ARRAY', items: { type: 'STRING' } },
-                hints: { type: 'ARRAY', items: { type: 'STRING' } },
-                editorial: {
-                  type: 'OBJECT',
-                  properties: {
-                    approach: { type: 'STRING' },
-                    timeComplexity: { type: 'STRING' },
-                    spaceComplexity: { type: 'STRING' }
-                  }
-                },
-                sampleCases: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      inputs: { type: 'ARRAY', items: { type: 'STRING' } },
-                      expected: { type: 'STRING' },
-                      explanation: { type: 'STRING' }
-                    },
-                    required: ['inputs', 'expected', 'explanation']
-                  }
-                },
-                hiddenCases: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      categoryName: { type: 'STRING' },
-                      label: { type: 'STRING' },
-                      inputs: { type: 'ARRAY', items: { type: 'STRING' } },
-                      expected: { type: 'STRING' }
-                    },
-                    required: ['inputs', 'expected']
-                  }
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              difficulty: { type: 'STRING' },
+              mode: { type: 'STRING' },
+              funcName: { type: 'STRING' },
+              paramNames: { type: 'ARRAY', items: { type: 'STRING' } },
+              orderInsensitive: { type: 'BOOLEAN' },
+              description: { type: 'STRING' },
+              starterCode: { type: 'STRING' },
+              constraints: { type: 'ARRAY', items: { type: 'STRING' } },
+              hints: { type: 'ARRAY', items: { type: 'STRING' } },
+              editorial: {
+                type: 'OBJECT',
+                properties: {
+                  approach: { type: 'STRING' },
+                  timeComplexity: { type: 'STRING' },
+                  spaceComplexity: { type: 'STRING' }
                 }
               },
-              required: ['title', 'difficulty', 'funcName', 'paramNames', 'description', 'starterCode', 'constraints', 'sampleCases', 'hiddenCases']
-            }
+              sampleCases: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    inputs: { type: 'ARRAY', items: { type: 'STRING' } },
+                    expected: { type: 'STRING' },
+                    explanation: { type: 'STRING' }
+                  },
+                  required: ['inputs', 'expected', 'explanation']
+                }
+              },
+              hiddenCases: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    categoryName: { type: 'STRING' },
+                    label: { type: 'STRING' },
+                    inputs: { type: 'ARRAY', items: { type: 'STRING' } },
+                    expected: { type: 'STRING' }
+                  },
+                  required: ['inputs', 'expected']
+                }
+              }
+            },
+            required: ['title', 'difficulty', 'funcName', 'paramNames', 'description', 'starterCode', 'constraints', 'sampleCases', 'hiddenCases']
           }
         }
       });
@@ -2914,31 +2910,50 @@ Strict requirements for BOTH problems:
       if (resp.fallback || !resp.text) {
         throw new Error(resp.reason || resp.error || 'Gemini AI unavailable for daily OA generation');
       }
-      const arr = JSON.parse(resp.text);
-      if (!Array.isArray(arr) || arr.length === 0) {
-        throw new Error('Daily OA generator returned an empty problem set');
-      }
-      return arr.slice(0, 2).map((item, idx) => normalizeGeneratedProblem({
+      const item = JSON.parse(resp.text);
+      return normalizeGeneratedProblem({
         ...item,
-        difficulty: idx === 0 ? 'Medium' : 'Hard',
+        difficulty,
         mode: 'function',
         tags: [],
         isDaily: true,
         dailyDate: dateKey,
         noSpoilers: true,
         strictJudge: true
-      }, item.title || '', 'Daily OA'));
+      }, item.title || '', 'Daily OA');
+    }
+
+    async function generateDailyOASet(existingTitles = [], dateKey = getTodayDateKey()) {
+      const results = await Promise.allSettled([
+        generateOneDailyOAProblem('Medium', existingTitles, dateKey, 'distributed telemetry, rate-limiting, or job scheduling'),
+        generateOneDailyOAProblem('Hard', existingTitles, dateKey, 'cloud resource allocation, weighted graph routing, or cluster failovers')
+      ]);
+      const problems = [];
+      const errors = [];
+      results.forEach((r) => {
+        if (r.status === 'fulfilled' && r.value) problems.push(r.value);
+        else if (r.status === 'rejected') errors.push(r.reason?.message || String(r.reason));
+      });
+      if (!problems.length) {
+        throw new Error(errors[0] || 'Daily OA generation failed');
+      }
+      return problems;
     }
 
     async function fetchDailyProblems({ dateKey = getTodayDateKey(), auto = false } = {}) {
-      if (state.dailyGenerating) return;
+      if (state.dailyGenerating) {
+        if (!auto) showToast("Already generating today's 2 OA problems...", 'info');
+        return;
+      }
       state.dailyGenerating = true;
       const btn = document.getElementById('btn-daily-problems');
       if (btn) {
         btn.disabled = true;
         btn.classList.add('opacity-60');
+        btn.innerHTML = '<span class="animate-pulse">⏳</span><span class="hidden sm:inline">Generating 2...</span><span class="sm:hidden">...</span>';
       }
-      if (!auto) showToast('Generating 2 new OA problems (Medium + Hard)...', 'info');
+      if (!getCurrentProblem()) renderDescription(null);
+      showToast(auto ? `Loading today's 2 Daily OA problems (${dateKey})...` : 'Generating 2 new OA problems (Medium + Hard)...', 'info');
 
       try {
         const hadNone = getAllProblems().length === 0;
@@ -2951,17 +2966,17 @@ Strict requirements for BOTH problems:
         }
         saveState();
         renderAll();
-        showToast(`Added ${generated.length} Daily OA problems (${dateKey})!`, 'success');
+        showToast(`Added ${generated.length} Daily OA problem${generated.length === 1 ? '' : 's'} (${dateKey})!`, 'success');
       } catch (err) {
-        if (!auto) {
-          showToast(err && err.message ? err.message : 'Failed to generate daily problems', 'error');
-        }
+        showToast(err && err.message ? `Daily OA failed: ${err.message}` : 'Failed to generate daily problems', 'error');
       } finally {
         state.dailyGenerating = false;
         if (btn) {
           btn.disabled = false;
           btn.classList.remove('opacity-60');
+          btn.innerHTML = '<span>📅</span><span class="hidden sm:inline">Daily 2 OA</span><span class="sm:hidden">Daily</span>';
         }
+        if (!getCurrentProblem()) renderDescription(null);
       }
     }
 
