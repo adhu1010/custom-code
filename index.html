@@ -2841,13 +2841,14 @@ Strict requirements:
    - ZERO spoilers in title, description, or tags: NEVER mention algorithm/pattern names or hints in the description, and return "tags": [].
    - Large bounds in constraints (e.g. 1 <= N <= 10^5 or 2 * 10^5, values up to 10^9) requiring O(N log N) or O(N) Python 3 solutions.
    - Typed Python 3 Function Signature inside class Solution.
-   - "sampleCases": 2 verified cases (Example 1 & Example 2) with exact positional Python literal strings in "inputs" (NO "param =" prefixes), exact "expected" string, and step-by-step "explanation".
-   - "hiddenCases": 5 compact, verified test cases (each input array <= 15 elements so execution stays fast) covering:
+   - Keep description crisp (2 short paragraphs) and constraints concise.
+   - "sampleCases": 2 verified cases (Example 1 & Example 2) with exact positional Python literal strings in "inputs" (NO "param =" prefixes), exact "expected" string, and brief "explanation".
+   - "hiddenCases": 4 compact, verified test cases (each input array <= 10 elements so execution stays fast), 1 per category:
      * "Category A: Basic & Typical Cases"
      * "Category B: Edge & Boundary Cases" (minimum bounds, single element, zero/negative values)
      * "Category C: Tie-Breaking & Constraint Traps" (duplicates, equal costs, lexicographical tie-breaks)
      * "Category D: Stress / Complexity Cases" (tricky overlapping / duplicate-heavy cases).
-   - "hints" (2 hints) and "editorial" ("approach", "timeComplexity", "spaceComplexity").`;
+   - "hints" (2 brief hints) and "editorial" (concise "approach", "timeComplexity", "spaceComplexity").`;
 
       const resp = await callGeminiProxy({
         task: 'generate',

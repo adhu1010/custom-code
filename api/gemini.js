@@ -71,7 +71,12 @@ function extractResponseText(data) {
   return anyText ? anyText.text : '';
 }
 
-const PER_MODEL_TIMEOUT_MS = 22000;
+function getModelTimeoutMs(attemptIndex) {
+  // Allow 32s for primary reasoning model (gemini-4-hydrogen), failover quickly (12s) if secondary stalls
+  if (attemptIndex === 0) return 32000;
+  if (attemptIndex === 1) return 12000;
+  return 20000;
+}
 
 export async function callGeminiWithFallback({
   apiKey,
@@ -100,7 +105,7 @@ export async function callGeminiWithFallback({
     const model = models[i];
     attemptedModels.push(model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const modelThinking = i > 0 && resolvedThinking === 'high' ? 'medium' : resolvedThinking;
+    const modelThinking = i > 0 && (resolvedThinking === 'high' || resolvedThinking === 'medium') ? 'low' : resolvedThinking;
     const payload = buildPayloadForModel(requestBody, model, modelThinking);
 
     try {
@@ -108,7 +113,7 @@ export async function callGeminiWithFallback({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(PER_MODEL_TIMEOUT_MS)
+        signal: AbortSignal.timeout(getModelTimeoutMs(i))
       });
 
       const data = await res.json().catch(() => ({}));
