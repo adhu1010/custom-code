@@ -1,21 +1,27 @@
 export const MODEL_CHAINS = {
-  // High reasoning first for LeetCode generation & coaching, falling back to steadier Flash pools
+  // Primary reasoning model first; put steady gemini-3.6-flash ahead of gemini-3.8-flash to avoid stalled retries
   generate: [
     'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.6-flash'
+    'gemini-3.6-flash',
+    'gemini-3.8-flash'
   ],
   coach: [
+    'gemini-3.6-flash',
     'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.6-flash'
+    'gemini-3.8-flash'
   ],
   // Ultra-fast Lite models first for text/README parsing
   parse: [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-3.8-flash'
+    'gemini-3.6-flash'
   ]
+};
+
+const DEFAULT_MAX_OUTPUT_TOKENS = {
+  generate: 6144,
+  coach: 1536,
+  parse: 3072
 };
 
 const ALLOWED_THINKING_LEVELS = new Set(['low', 'medium', 'high', 'xhigh']);
@@ -33,7 +39,7 @@ function resolveModelChain(task, explicitModel) {
   return [override, ...baseChain.filter((m) => m !== override)];
 }
 
-function buildPayloadForModel(body, model, thinkingLevel) {
+function buildPayloadForModel(body, model, thinkingLevel, task = 'generate') {
   const base = body?.payload && typeof body.payload === 'object'
     ? { ...body.payload }
     : {
@@ -45,6 +51,12 @@ function buildPayloadForModel(body, model, thinkingLevel) {
   const existingGenConfig = base.generationConfig && typeof base.generationConfig === 'object'
     ? { ...base.generationConfig }
     : {};
+
+  // Cap maxOutputTokens so hidden thinking tokens + JSON output cannot run away
+  const defaultCap = DEFAULT_MAX_OUTPUT_TOKENS[task] || DEFAULT_MAX_OUTPUT_TOKENS.generate;
+  if (typeof existingGenConfig.maxOutputTokens !== 'number' || existingGenConfig.maxOutputTokens > defaultCap) {
+    existingGenConfig.maxOutputTokens = defaultCap;
+  }
 
   if (!model.includes('flash-lite')) {
     const existingThinking = existingGenConfig.thinkingConfig && typeof existingGenConfig.thinkingConfig === 'object'
@@ -72,10 +84,10 @@ function extractResponseText(data) {
 }
 
 function getModelTimeoutMs(attemptIndex) {
-  // Allow 32s for primary reasoning model (gemini-4-hydrogen), failover quickly (12s) if secondary stalls
-  if (attemptIndex === 0) return 32000;
-  if (attemptIndex === 1) return 12000;
-  return 20000;
+  // Allow 28s for primary model, 16s for secondary (gemini-3.6-flash), 12s for last resort
+  if (attemptIndex === 0) return 28000;
+  if (attemptIndex === 1) return 16000;
+  return 12000;
 }
 
 export async function callGeminiWithFallback({
@@ -106,7 +118,7 @@ export async function callGeminiWithFallback({
     attemptedModels.push(model);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const modelThinking = i > 0 && (resolvedThinking === 'high' || resolvedThinking === 'medium') ? 'low' : resolvedThinking;
-    const payload = buildPayloadForModel(requestBody, model, modelThinking);
+    const payload = buildPayloadForModel(requestBody, model, modelThinking, task);
 
     try {
       const res = await fetch(url, {

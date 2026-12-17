@@ -1873,7 +1873,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
 
       const resp = await callGeminiProxy({
         task: 'coach',
-        thinkingLevel: 'medium',
+        thinkingLevel: 'low',
         contents: [{ parts: [{ text: query }] }],
         systemInstruction: { parts: [{ text: sysPrompt }] }
       });
@@ -2852,7 +2852,7 @@ Strict requirements:
 
       const resp = await callGeminiProxy({
         task: 'generate',
-        thinkingLevel: 'medium',
+        thinkingLevel: 'low',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -3012,7 +3012,7 @@ ${promptText}`;
 
       const resp = await callGeminiProxy({
         task: 'generate',
-        thinkingLevel: 'high',
+        thinkingLevel: 'low',
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -3851,8 +3851,7 @@ ${promptText}`;
       document.getElementById('btn-creator-add').addEventListener('click', addGeneratedQuestionToWorkspace);
       document.getElementById('btn-creator-to-readme').addEventListener('click', openGeneratedInImporter);
 
-      // Automatically add today's 2 Daily OA problems (1 Medium, 1 Hard) once per day
-      ensureDailyProblems();
+      // Manual-only Daily 2 OA generation (click "Daily 2 OA") to prevent silent background token usage on page load
 
       // Git Modal
       document.getElementById('btn-open-git').addEventListener('click', () => openGitModal('repo'));
