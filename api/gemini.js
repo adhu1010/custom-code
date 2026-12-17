@@ -24,7 +24,7 @@ const DEFAULT_MAX_OUTPUT_TOKENS = {
   parse: 3072
 };
 
-const ALLOWED_THINKING_LEVELS = new Set(['low', 'medium', 'high', 'xhigh']);
+const ALLOWED_THINKING_LEVELS = new Set(['low', 'medium']);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function resolveThinkingLevel(requested) {
@@ -43,10 +43,10 @@ function buildPayloadForModel(body, model, thinkingLevel, task = 'generate') {
   const base = body?.payload && typeof body.payload === 'object'
     ? { ...body.payload }
     : {
-        contents: body?.contents || [{ parts: [{ text: String(body?.prompt || '') }] }],
-        ...(body?.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
-        ...(body?.generationConfig ? { generationConfig: body.generationConfig } : {})
-      };
+      contents: body?.contents || [{ parts: [{ text: String(body?.prompt || '') }] }],
+      ...(body?.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
+      ...(body?.generationConfig ? { generationConfig: body.generationConfig } : {})
+    };
 
   const existingGenConfig = base.generationConfig && typeof base.generationConfig === 'object'
     ? { ...base.generationConfig }
@@ -157,6 +157,13 @@ export async function callGeminiWithFallback({
       };
     } catch (err) {
       lastError = err;
+      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      if (isTimeout) {
+        // Never cascade after a timeout so one stalled call cannot double/triple-bill thinking tokens
+        err.status = 504;
+        err.attemptedModels = attemptedModels;
+        throw err;
+      }
       if (err && typeof err.status === 'number' && err.status !== 503 && err.status !== 429) {
         throw err;
       }
@@ -173,7 +180,47 @@ export async function callGeminiWithFallback({
   throw finalErr;
 }
 
+const DEFAULT_ALLOWED_HOSTS = new Set([
+  'codeapp.adhwaith.me',
+  'localhost',
+  '127.0.0.1'
+]);
+
+function isAllowedOrigin(request) {
+  const rawOrigin = request.headers.get('origin') || request.headers.get('referer') || '';
+  if (!rawOrigin) return false;
+  let hostname = '';
+  try {
+    hostname = new URL(rawOrigin).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (DEFAULT_ALLOWED_HOSTS.has(hostname)) return true;
+  if (/^custom-code(?:-[a-z0-9-]+)?\.vercel\.app$/.test(hostname)) return true;
+
+  const extra = String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  for (const item of extra) {
+    try {
+      const allowedHost = item.includes('://') ? new URL(item).hostname.toLowerCase() : item;
+      if (allowedHost === hostname) return true;
+    } catch {
+      if (item === hostname) return true;
+    }
+  }
+  return false;
+}
+
 export async function POST(request) {
+  if (!isAllowedOrigin(request)) {
+    return Response.json(
+      { fallback: true, error: 'Forbidden origin' },
+      { status: 403 }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return Response.json(
