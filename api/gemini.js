@@ -186,7 +186,7 @@ const DEFAULT_ALLOWED_HOSTS = new Set([
   '127.0.0.1'
 ]);
 
-function isAllowedOrigin(request) {
+export function isAllowedOrigin(request) {
   const rawOrigin = request.headers.get('origin') || request.headers.get('referer') || '';
   if (!rawOrigin) return false;
   let hostname = '';

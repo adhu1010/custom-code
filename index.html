@@ -205,11 +205,16 @@
               <span>Python 3</span>
             </div>
 
-            <!-- Live Pyodide Status Indicator -->
+            <!-- Live Pyodide Status Indicator + Supabase Cloud Sync Badge -->
             <div id="runtime-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300">
               <span id="runtime-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
               <span id="runtime-status-text">Loading Python 3...</span>
             </div>
+
+            <button id="cloud-sync-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lc-canvas hover:bg-lc-panelHover border border-lc-border text-[11px] font-mono text-lc-muted transition" title="Supabase Cloud Persistence (click to sync now)">
+              <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="cloud-sync-text">Cloud: Checking</span>
+            </button>
 
             <!-- Font Size Controls -->
             <div class="flex items-center bg-lc-canvas border border-lc-border rounded-lg overflow-hidden">
@@ -805,6 +810,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           const p = getCurrentProblem();
           const pid = p ? p.id : '__scratch__';
           state.codeByProblem[pid] = fb.value;
+          if (p) scheduleDraftSync(p);
         });
       }
 
@@ -861,6 +867,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           const val = monacoEditor.getValue();
           state.codeByProblem[pid] = val;
           if (fb) fb.value = val;
+          if (p) scheduleDraftSync(p);
         });
 
         monacoEditor.addCommand(
@@ -1009,6 +1016,195 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         return await res.json();
       } catch (err) {
         return { fallback: true, error: err && err.message ? err.message : 'Network error' };
+      }
+    }
+
+    // =========================================================================
+    // 7b. SUPABASE CLOUD SYNC (/api/supabase + localStorage Cache)
+    // =========================================================================
+    let cloudSyncConfigured = false;
+    let draftSyncTimers = {};
+
+    function updateCloudBadge(status, label) {
+      const badge = document.getElementById('cloud-sync-badge');
+      const dot = document.getElementById('cloud-sync-dot');
+      const txt = document.getElementById('cloud-sync-text');
+      if (!badge || !dot || !txt) return;
+      txt.textContent = label;
+      if (status === 'ready') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-mono text-emerald-300 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-lc-easy';
+      } else if (status === 'saving') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-[11px] font-mono text-sky-300 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse';
+      } else if (status === 'local') {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lc-canvas hover:bg-lc-panelHover border border-lc-border text-[11px] font-mono text-lc-muted transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+      } else {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lc-hard/10 hover:bg-lc-hard/20 border border-lc-hard/30 text-[11px] font-mono text-lc-hard transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-lc-hard';
+      }
+    }
+
+    async function callSupabaseApi(payload) {
+      try {
+        const res = await fetch('/api/supabase', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch (err) {
+        return { fallback: true, error: err && err.message ? err.message : 'Network error' };
+      }
+    }
+
+    function hydrateProblemFromRow(row) {
+      const base = row && row.payload && typeof row.payload === 'object' ? row.payload : {};
+      return {
+        ...base,
+        id: row.id,
+        number: '',
+        title: row.title || base.title || 'Untitled Question',
+        difficulty: row.difficulty || base.difficulty || 'Medium',
+        mode: row.mode || base.mode || 'function',
+        source: row.source || base.source || 'Imported',
+        dailyDate: row.daily_date || base.dailyDate || undefined,
+        isCustom: true
+      };
+    }
+
+    async function syncFromSupabase({ manual = false } = {}) {
+      updateCloudBadge('saving', 'Cloud: Syncing...');
+      const resp = await callSupabaseApi({ action: 'load' });
+      if (!resp || resp.fallback || !resp.configured) {
+        cloudSyncConfigured = false;
+        const isUnconfigured = resp && resp.configured === false;
+        updateCloudBadge(isUnconfigured ? 'local' : 'error', isUnconfigured ? 'Local Only' : 'Cloud Offline');
+        if (manual) {
+          showToast(isUnconfigured ? 'Add SUPABASE_SERVICE_ROLE_KEY in Vercel Env Vars to enable Supabase sync' : `Cloud sync offline: ${resp?.error || 'Unavailable'}`, 'info');
+        }
+        return false;
+      }
+
+      cloudSyncConfigured = true;
+      const remoteRows = Array.isArray(resp.questions) ? resp.questions : [];
+      const remoteProblems = remoteRows.map(hydrateProblemFromRow);
+      const remoteIds = new Set(remoteProblems.map(p => p.id));
+
+      const localOnly = state.customProblems.filter(p => p && p.id && !remoteIds.has(p.id));
+      const mergedProblems = [...localOnly, ...remoteProblems];
+      if (mergedProblems.length || state.customProblems.length) {
+        state.customProblems = mergedProblems;
+      }
+
+      const solRows = Array.isArray(resp.solutions) ? resp.solutions : [];
+      const subsByProblem = {};
+      const seenLatestCode = new Set();
+      solRows.forEach((s) => {
+        const pid = s.problem_id;
+        if (!pid) return;
+        if (!seenLatestCode.has(pid) && typeof s.code === 'string') {
+          seenLatestCode.add(pid);
+          if (state.codeByProblem[pid] === undefined) {
+            state.codeByProblem[pid] = s.code;
+          }
+        }
+        if (s.status && s.status !== 'Draft') {
+          if (!subsByProblem[pid]) subsByProblem[pid] = [];
+          const dt = s.created_at ? new Date(s.created_at) : new Date();
+          subsByProblem[pid].push({
+            status: s.status,
+            runtime: typeof s.runtime_ms === 'number' ? s.runtime_ms : 0,
+            timestamp: dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            isoDate: s.created_at || new Date().toISOString(),
+            code: s.code || '',
+            passedCount: s.passed_count ?? 0,
+            totalCount: s.total_count ?? 0
+          });
+          if (s.status === 'Accepted' && !state.solvedIds.includes(pid)) {
+            state.solvedIds.push(pid);
+          }
+        }
+      });
+      Object.keys(subsByProblem).forEach((pid) => {
+        if (!state.submissions[pid] || !state.submissions[pid].length) {
+          state.submissions[pid] = subsByProblem[pid];
+        }
+      });
+
+      if (localOnly.length) {
+        const draftsToPush = {};
+        localOnly.forEach((p) => {
+          if (state.codeByProblem[p.id] !== undefined) draftsToPush[p.id] = state.codeByProblem[p.id];
+        });
+        await callSupabaseApi({ action: 'sync_all', questions: localOnly, drafts: draftsToPush });
+      }
+
+      saveState();
+      renderAll();
+      updateCloudBadge('ready', 'Supabase Synced');
+      if (manual) {
+        showToast(`Synced ${state.customProblems.length} question(s) & solutions with Supabase`, 'success');
+      }
+      return true;
+    }
+
+    async function syncQuestionsToSupabase(list) {
+      if (!Array.isArray(list) || !list.length) return;
+      if (cloudSyncConfigured) updateCloudBadge('saving', 'Cloud: Saving...');
+      const resp = await callSupabaseApi({ action: 'upsert_questions', questions: list });
+      if (resp && resp.ok) {
+        cloudSyncConfigured = true;
+        updateCloudBadge('ready', 'Supabase Synced');
+      } else if (cloudSyncConfigured) {
+        updateCloudBadge('error', 'Sync Retry');
+      }
+    }
+
+    async function deleteQuestionFromSupabase(id) {
+      if (!id) return;
+      const resp = await callSupabaseApi({ action: 'delete_question', id });
+      if (resp && resp.ok && cloudSyncConfigured) updateCloudBadge('ready', 'Supabase Synced');
+    }
+
+    async function clearQuestionsFromSupabase() {
+      const resp = await callSupabaseApi({ action: 'clear_questions' });
+      if (resp && resp.ok && cloudSyncConfigured) updateCloudBadge('ready', 'Supabase Synced');
+    }
+
+    function scheduleDraftSync(p) {
+      if (!p || !p.id || !cloudSyncConfigured) return;
+      clearTimeout(draftSyncTimers[p.id]);
+      draftSyncTimers[p.id] = setTimeout(async () => {
+        const code = state.codeByProblem[p.id];
+        if (typeof code !== 'string') return;
+        updateCloudBadge('saving', 'Cloud: Saving...');
+        const resp = await callSupabaseApi({ action: 'save_draft', problemId: p.id, question: p, code });
+        if (resp && resp.ok) updateCloudBadge('ready', 'Supabase Synced');
+        else updateCloudBadge('error', 'Sync Offline');
+      }, 1200);
+    }
+
+    async function syncSubmissionToSupabase(p, subObj) {
+      if (!p || !p.id || !subObj) return;
+      clearTimeout(draftSyncTimers[p.id]);
+      if (cloudSyncConfigured) updateCloudBadge('saving', 'Cloud: Saving...');
+      const resp = await callSupabaseApi({
+        action: 'save_submission',
+        question: p,
+        problemId: p.id,
+        code: subObj.code || '',
+        status: subObj.status || 'Submitted',
+        runtimeMs: subObj.runtime || 0,
+        passedCount: subObj.passedCount ?? null,
+        totalCount: subObj.totalCount ?? null
+      });
+      if (resp && resp.ok) {
+        cloudSyncConfigured = true;
+        updateCloudBadge('ready', 'Supabase Synced');
+      } else if (cloudSyncConfigured) {
+        updateCloudBadge('error', 'Sync Offline');
       }
     }
 
@@ -1661,6 +1857,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
           }
 
           saveState();
+          syncSubmissionToSupabase(p, subObj);
           renderSubmissions(p);
           renderDescription(p);
           renderDrawer();
@@ -1936,6 +2133,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
             state.customProblems = state.customProblems.filter(cp => cp.id !== p.id);
             if (state.currentIdx >= getAllProblems().length) state.currentIdx = 0;
             saveState();
+            deleteQuestionFromSupabase(p.id);
             renderAll();
             showToast(`Deleted "${p.title}"`, 'info');
             return;
@@ -2966,6 +3164,7 @@ Strict requirements:
           state.activeTestcaseTab = { type: 'sample', index: 0 };
         }
         saveState();
+        syncQuestionsToSupabase(generated);
         renderAll();
         showToast(`Added ${generated.length} Daily OA problem${generated.length === 1 ? '' : 's'} (${dateKey})!`, 'success');
       } catch (err) {
@@ -3180,6 +3379,7 @@ ${promptText}`;
       state.currentIdx = 0;
       state.activeTestcaseTab = { type: 'sample', index: 0 };
       saveState();
+      syncQuestionsToSupabase([pendingGeneratedProblem]);
       closeCreatorModal();
       renderAll();
       showToast(`Added "${pendingGeneratedProblem.title}" to workspace!`, 'success');
@@ -3633,6 +3833,9 @@ ${promptText}`;
       spawnPyodideWorker();
       renderAll();
       initMonacoEditor();
+      syncFromSupabase();
+
+      document.getElementById('cloud-sync-badge').addEventListener('click', () => syncFromSupabase({ manual: true }));
 
       // Global shortcuts (Ctrl/Cmd+Enter = Run, Ctrl/Cmd+Shift+Enter = Submit)
       window.addEventListener('keydown', (e) => {
@@ -3694,6 +3897,10 @@ ${promptText}`;
         delete state.codeByProblem[pid];
         saveState();
         loadEditorForProblem(p);
+        if (p) {
+          state.codeByProblem[p.id] = getEditorCode();
+          scheduleDraftSync(p);
+        }
         showToast(p ? 'Reset to Python 3 starter code' : 'Reset scratchpad', 'info');
       });
 
@@ -3728,9 +3935,11 @@ ${promptText}`;
         });
       });
       document.getElementById('btn-clear-custom').addEventListener('click', () => {
+        if (!confirm('Clear all saved questions and solutions from workspace and Supabase?')) return;
         state.customProblems = [];
         state.currentIdx = 0;
         saveState();
+        clearQuestionsFromSupabase();
         renderAll();
         showToast('Cleared all custom problems', 'info');
       });
@@ -3819,10 +4028,16 @@ ${promptText}`;
 
       const commitImported = (replace) => {
         if (!pendingImportedProblems.length) return;
-        state.customProblems = replace ? [...pendingImportedProblems] : [...pendingImportedProblems, ...state.customProblems];
+        const importedCopy = [...pendingImportedProblems];
+        state.customProblems = replace ? [...importedCopy] : [...importedCopy, ...state.customProblems];
         state.currentIdx = 0;
         state.activeTestcaseTab = { type: 'sample', index: 0 };
         saveState();
+        if (replace) {
+          clearQuestionsFromSupabase().then(() => syncQuestionsToSupabase(importedCopy));
+        } else {
+          syncQuestionsToSupabase(importedCopy);
+        }
         closeImport();
         renderAll();
         showToast(`Imported ${pendingImportedProblems.length} Python 3 problem(s)!`, 'success');
