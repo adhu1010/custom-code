@@ -1,5 +1,17 @@
 import { isAllowedOrigin } from './gemini.js';
 
+function isPublicClientKey(key) {
+  if (!key) return false;
+  if (key.startsWith('sb_publishable_')) return true;
+  if (key.split('.').length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
+      if (payload && payload.role === 'anon') return true;
+    } catch { /* ignore malformed JWT */ }
+  }
+  return false;
+}
+
 function getSupabaseConfig() {
   const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = String(
@@ -7,14 +19,30 @@ function getSupabaseConfig() {
     process.env.SUPABASE_SECRET_KEY ||
     ''
   ).trim();
-  return { url, serviceKey, configured: Boolean(url && serviceKey) };
+  if (!url || !serviceKey) {
+    return {
+      url,
+      serviceKey,
+      configured: false,
+      reason: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured in Vercel environment variables.'
+    };
+  }
+  if (isPublicClientKey(serviceKey)) {
+    return {
+      url,
+      serviceKey,
+      configured: false,
+      reason: 'SUPABASE_SERVICE_ROLE_KEY is set to a Publishable/anon key. Use the Secret key (sb_secret_...) or legacy service_role JWT from Supabase Dashboard -> Project Settings -> API Keys.'
+    };
+  }
+  return { url, serviceKey, configured: true, reason: '' };
 }
 
 async function supabaseRest(config, path, options = {}) {
   const { method = 'GET', body, prefer } = options;
   const headers = {
     apikey: config.serviceKey,
-    Authorization: `Bearer ${config.serviceKey}`,
+    ...(config.serviceKey.startsWith('sb_') ? {} : { Authorization: `Bearer ${config.serviceKey}` }),
     'Content-Type': 'application/json',
     ...(prefer ? { Prefer: prefer } : {})
   };
@@ -103,7 +131,7 @@ export async function GET(request) {
     return Response.json({
       configured: false,
       fallback: true,
-      reason: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured in Vercel environment variables.'
+      reason: config.reason
     });
   }
 
@@ -131,7 +159,7 @@ export async function POST(request) {
     return Response.json({
       configured: false,
       fallback: true,
-      reason: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured in Vercel environment variables.'
+      reason: config.reason
     });
   }
 
