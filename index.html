@@ -1082,7 +1082,7 @@ chmod +x init-git-repo.sh && ./init-git-repo.sh
         const isUnconfigured = resp && resp.configured === false;
         updateCloudBadge(isUnconfigured ? 'local' : 'error', isUnconfigured ? 'Local Only' : 'Cloud Offline');
         if (manual) {
-          showToast(isUnconfigured ? 'Add SUPABASE_SERVICE_ROLE_KEY in Vercel Env Vars to enable Supabase sync' : `Cloud sync offline: ${resp?.error || 'Unavailable'}`, 'info');
+          showToast(isUnconfigured ? (resp.reason || 'Add SUPABASE_SERVICE_ROLE_KEY in Vercel Env Vars to enable Supabase sync') : `Cloud sync offline: ${resp?.error || 'Unavailable'}`, 'info');
         }
         return false;
       }
